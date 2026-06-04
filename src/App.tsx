@@ -1,5 +1,5 @@
 import { MonitorSmartphone } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { Adb } from '@yume-chan/adb'
 import type { AdbConnection, AdbTransportService } from './adb/transport'
 import type { ConnectionState, DeviceError, DeviceInfo } from './adb/types'
@@ -11,6 +11,8 @@ import { MirrorToolbar } from './components/MirrorToolbar'
 import { MirrorView } from './components/MirrorView'
 import { AppLayout } from './components/AppLayout'
 import { Tabs } from './components/Tabs'
+import { FileTree } from './components/FileTree'
+import { createFileService } from './files/file-service'
 import { ScrcpySession } from './scrcpy/session'
 import { SCRCPY_DEFAULT_OPTIONS, type ScrcpyStartOptions, type ScrcpyState } from './scrcpy/types'
 import { createConfigStore, type ConfigStore } from './storage/config-store'
@@ -301,12 +303,29 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
     <p className="center-placeholder">选择左侧设备开始投屏</p>
   )
 
+  // 取第一台支持 getAdb 的已连接设备创建文件服务
+  const fileService = useMemo(() => {
+    for (const entry of devices.values()) {
+      const adb = entry.connection.getAdb?.()
+      if (adb) return createFileService(adb as Parameters<typeof createFileService>[0])
+    }
+    return null
+  }, [devices])
+
   const right = (
     <Tabs
       active={rightTab}
       onChange={setRightTab}
       tabs={[
-        { key: 'files', label: '文件', content: <p className="center-placeholder">连接设备后显示文件管理</p> },
+        {
+          key: 'files',
+          label: '文件',
+          content: fileService ? (
+            <FileTree service={fileService} rootPath="/sdcard/" />
+          ) : (
+            <p className="center-placeholder">连接设备后显示文件管理</p>
+          ),
+        },
         { key: 'ai', label: 'AI 对话', content: <p className="center-placeholder">AI 对话（预留）</p> },
       ]}
     />

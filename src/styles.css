@@ -356,3 +356,96 @@ button:disabled {
 .companion-status button {
   margin-top: 6px;
 }
+
+/* ===== 文件管理树 ===== */
+.file-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+
+.file-tree-toolbar {
+  display: flex;
+  gap: 4px;
+}
+
+.file-tree-toolbar button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.file-tree-toolbar button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.file-tree-path {
+  color: #64748b;
+  word-break: break-all;
+  font-size: 0.78rem;
+}
+
+.file-tree-error {
+  color: #b91c1c;
+  font-size: 0.8rem;
+}
+
+.file-tree-loading {
+  color: #64748b;
+}
+
+.file-tree-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.file-tree-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 0;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.file-tree-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  cursor: default;
+  color: #1e293b;
+  text-align: left;
+  flex: 1;
+  min-width: 0;
+}
+
+button.file-tree-name {
+  cursor: pointer;
+}
+
+.file-tree-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.file-tree-actions button {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: #64748b;
+  padding: 2px;
+}
+
+.file-tree-actions button:hover {
+  color: #2563eb;
+}

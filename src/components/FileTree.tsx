@@ -1,0 +1,151 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Folder, File as FileIcon, Download, Trash2, RefreshCw, Upload, PackagePlus } from 'lucide-react'
+import type { FileEntry, FileService } from '../files/file-service'
+
+interface FileTreeProps {
+  service: FileService
+  rootPath: string
+}
+
+export function FileTree({ service, rootPath }: FileTreeProps) {
+  const [path, setPath] = useState(rootPath)
+  const [entries, setEntries] = useState<FileEntry[]>([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const uploadRef = useRef<HTMLInputElement>(null)
+  const apkRef = useRef<HTMLInputElement>(null)
+
+  const load = useCallback(
+    async (target: string) => {
+      setLoading(true)
+      setError(null)
+      try {
+        setEntries(await service.list(target))
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e))
+        setEntries([])
+      } finally {
+        setLoading(false)
+      }
+    },
+    [service],
+  )
+
+  useEffect(() => {
+    void load(path)
+  }, [path, load])
+
+  function openDir(entry: FileEntry) {
+    setPath(entry.path)
+  }
+
+  function goUp() {
+    if (path === rootPath || path === '/') return
+    const trimmed = path.replace(/\/$/, '')
+    const parent = trimmed.slice(0, trimmed.lastIndexOf('/')) || '/'
+    setPath(parent.endsWith('/') ? parent : `${parent}/`)
+  }
+
+  async function download(entry: FileEntry) {
+    try {
+      const blob = await service.pull(entry.path)
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = entry.name
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (e) {
+      setError(`下载失败：${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
+
+  async function remove(entry: FileEntry) {
+    if (!window.confirm(`确定删除 ${entry.name}？此操作不可恢复。`)) return
+    try {
+      await service.remove(entry.path)
+      await load(path)
+    } catch (e) {
+      setError(`删除失败：${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
+
+  async function onUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      const target = `${path.replace(/\/$/, '')}/${file.name}`
+      await service.push(target, file)
+      await load(path)
+    } catch (err) {
+      setError(`上传失败：${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
+
+  async function onInstallApk(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      const result = await service.install(file)
+      window.alert(`APK 安装结果：${result}`)
+    } catch (err) {
+      setError(`安装失败：${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
+
+  return (
+    <div className="file-tree">
+      <div className="file-tree-toolbar">
+        <button type="button" onClick={goUp} aria-label="上级目录" disabled={path === rootPath}>
+          ↑
+        </button>
+        <button type="button" onClick={() => load(path)} aria-label="刷新">
+          <RefreshCw size={16} aria-hidden="true" />
+        </button>
+        <button type="button" onClick={() => uploadRef.current?.click()} aria-label="上传文件">
+          <Upload size={16} aria-hidden="true" />
+        </button>
+        <button type="button" onClick={() => apkRef.current?.click()} aria-label="安装 APK">
+          <PackagePlus size={16} aria-hidden="true" />
+        </button>
+        <input ref={uploadRef} type="file" hidden onChange={onUpload} />
+        <input ref={apkRef} type="file" accept=".apk" hidden onChange={onInstallApk} />
+      </div>
+
+      <div className="file-tree-path" title={path}>
+        {path}
+      </div>
+
+      {error && <p className="file-tree-error" role="alert">{error}</p>}
+      {loading && <p className="file-tree-loading">加载中...</p>}
+
+      <ul className="file-tree-list">
+        {entries.map((entry) => (
+          <li key={entry.path} className="file-tree-item">
+            {entry.isDirectory ? (
+              <button type="button" className="file-tree-name" onClick={() => openDir(entry)}>
+                <Folder size={16} aria-hidden="true" /> {entry.name}
+              </button>
+            ) : (
+              <span className="file-tree-name">
+                <FileIcon size={16} aria-hidden="true" /> {entry.name}
+              </span>
+            )}
+            <span className="file-tree-actions">
+              {!entry.isDirectory && (
+                <button type="button" onClick={() => download(entry)} aria-label={`下载 ${entry.name}`}>
+                  <Download size={14} aria-hidden="true" />
+                </button>
+              )}
+              <button type="button" onClick={() => remove(entry)} aria-label={`删除 ${entry.name}`}>
+                <Trash2 size={14} aria-hidden="true" />
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
