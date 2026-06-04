@@ -80,9 +80,19 @@ export async function startScrcpyReal(
     console.warn('[scrcpy] 获取音频流失败', error)
   }
 
+  // 设备剪贴板流（client.clipboard，ReadableStream<string>）。
+  // 与其他流一样必须消费，否则背压阻塞连接。
+  let clipboardIterable: AsyncIterable<string> | null = null
+  if (client.clipboard) {
+    clipboardIterable = stringStreamToIterable(
+      client.clipboard as unknown as ReadableStream<string>,
+    )
+  }
+
   return {
     videoStream: videoIterable,
     audioStream: audioIterable,
+    clipboardStream: clipboardIterable,
     controller: controller!,
     close: () => client.close(),
   }
@@ -119,6 +129,19 @@ async function* createVideoIterable(
         pts: 'pts' in value ? (value as any).pts : undefined,
         data: value.data as Uint8Array,
       }
+    }
+  } finally {
+    reader.releaseLock()
+  }
+}
+
+async function* stringStreamToIterable(stream: ReadableStream<string>): AsyncIterable<string> {
+  const reader = stream.getReader()
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (value !== undefined) yield value
     }
   } finally {
     reader.releaseLock()
@@ -178,6 +201,9 @@ function createControllerAdapter(
     },
     resetVideo() {
       writer.resetVideo()
+    },
+    setClipboard(text: string, paste: boolean) {
+      writer.setClipboard({ content: text, paste, sequence: BigInt(0) })
     },
   }
 }

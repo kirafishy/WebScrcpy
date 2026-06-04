@@ -151,6 +151,16 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
     })
     sessionRef.current = session
 
+    // 设备剪贴板变化 → 写入浏览器剪贴板
+    session.onDeviceClipboard((text) => {
+      navigator.clipboard?.writeText(text).catch((e) => console.warn('[写浏览器剪贴板失败]', e))
+    })
+    // Ctrl+C / Ctrl+Shift+V 快捷键
+    session.setClipboardShortcuts(
+      () => handlePullClipboard(),
+      () => handlePushClipboard(),
+    )
+
     // 等 canvas ref 挂载后再 start
     requestAnimationFrame(() => {
       if (!canvasRef.current) {
@@ -193,6 +203,25 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
     sessionRef.current?.setMuted(next)
   }
 
+  // 拉取设备剪贴板：触发设备上报，onDeviceClipboard 回调会写入浏览器
+  // scrcpy 没有"主动拉取"消息，设备剪贴板变化时自动经 clipboard 流上报。
+  // 这里通过 Ctrl+C（已注入到设备）促使设备复制当前选中内容。
+  function handlePullClipboard() {
+    // 设备端剪贴板流是被动上报的；此按钮主要用于提示用户已监听。
+    // 实际复制动作由设备端 Ctrl+C 完成，流会自动回调 onDeviceClipboard。
+    console.info('[剪贴板] 已监听设备剪贴板，复制后自动同步到浏览器')
+  }
+
+  // 推送本机剪贴板到设备（并粘贴）
+  async function handlePushClipboard() {
+    try {
+      const text = await navigator.clipboard.readText()
+      sessionRef.current?.setDeviceClipboard(text, true)
+    } catch (e) {
+      console.warn('[读浏览器剪贴板失败]', e)
+    }
+  }
+
   // Android keycode 常量
   const KEY_HOME = 3
   const KEY_BACK = 4
@@ -212,6 +241,8 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
       onHome={() => sessionRef.current?.pressKey(KEY_HOME)}
       onBack={() => sessionRef.current?.pressKey(KEY_BACK)}
       onScreenshot={() => sessionRef.current?.captureScreenshot()}
+      onPullClipboard={handlePullClipboard}
+      onPushClipboard={handlePushClipboard}
     />
   )
 

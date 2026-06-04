@@ -18,6 +18,9 @@ export class ScrcpySession {
   private _canvas: HTMLCanvasElement | null = null
   private _stateCallbacks: Array<(state: ScrcpyState) => void> = []
   private _consuming = false
+  private _deviceClipboardCb: ((text: string) => void) | null = null
+  private _copyShortcutCb: (() => void) | null = null
+  private _pasteShortcutCb: (() => void) | null = null
 
   get state(): ScrcpyState {
     return this._service.state
@@ -40,6 +43,7 @@ export class ScrcpySession {
     await this._service.start(options)
     this.consumeVideoStream()
     this.consumeAudioStream()
+    this.consumeClipboardStream()
     this.attachControlBridge(canvas)
   }
 
@@ -145,6 +149,35 @@ export class ScrcpySession {
     consume().catch(() => {})
   }
 
+  private consumeClipboardStream(): void {
+    const stream = this._service.getClipboardStream()
+    if (!stream) return
+
+    const consume = async () => {
+      for await (const text of stream) {
+        if (!this._consuming) break
+        this._deviceClipboardCb?.(text)
+      }
+    }
+    consume().catch(() => {})
+  }
+
+  /** 注册设备剪贴板变化回调（设备 → 浏览器） */
+  onDeviceClipboard(callback: (text: string) => void): void {
+    this._deviceClipboardCb = callback
+  }
+
+  /** 设置设备剪贴板（浏览器 → 设备），paste=true 时直接粘贴 */
+  setDeviceClipboard(text: string, paste: boolean): void {
+    this._service.getController()?.setClipboard(text, paste)
+  }
+
+  /** 注册剪贴板快捷键处理（Ctrl+C 拉取 / Ctrl+Shift+V 推送） */
+  setClipboardShortcuts(onCopy: () => void, onPaste: () => void): void {
+    this._copyShortcutCb = onCopy
+    this._pasteShortcutCb = onPaste
+  }
+
   private attachControlBridge(canvas: HTMLCanvasElement): void {
     const controller = this._service.getController()
     if (!controller) return
@@ -155,6 +188,10 @@ export class ScrcpySession {
     const height = resolution?.height ?? 1920
 
     this._bridge = new ControlBridge(controller, width, height)
+    this._bridge.setClipboardShortcuts(
+      () => this._copyShortcutCb?.(),
+      () => this._pasteShortcutCb?.(),
+    )
     this._bridge.attach(canvas)
   }
 }

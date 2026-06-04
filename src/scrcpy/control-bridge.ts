@@ -11,6 +11,8 @@ export class ControlBridge {
   private _deviceHeight: number
   private _canvas: HTMLCanvasElement | null = null
   private _mouseDown = false
+  private _onCopyShortcut: (() => void) | null = null
+  private _onPasteShortcut: (() => void) | null = null
 
   private _onMouseDown = (e: MouseEvent) => this.handleMouseDown(e)
   private _onMouseMove = (e: MouseEvent) => this.handleMouseMove(e)
@@ -30,6 +32,12 @@ export class ControlBridge {
   setDeviceSize(width: number, height: number): void {
     this._deviceWidth = width
     this._deviceHeight = height
+  }
+
+  // 注册剪贴板快捷键回调（Ctrl+C 拉取设备剪贴板 / Ctrl+Shift+V 推送本机剪贴板）
+  setClipboardShortcuts(onCopy: () => void, onPaste: () => void): void {
+    this._onCopyShortcut = onCopy
+    this._onPasteShortcut = onPaste
   }
 
   attach(canvas: HTMLCanvasElement): void {
@@ -113,6 +121,22 @@ export class ControlBridge {
   }
 
   private handleKey(e: KeyboardEvent, action: KeyAction): void {
+    // 剪贴板快捷键拦截（仅 keydown），不再下发给设备
+    if (action === 'down' && (e.ctrlKey || e.metaKey)) {
+      // Ctrl+Shift+V：推送本机剪贴板到设备
+      if (e.shiftKey && (e.code === 'KeyV' || e.key === 'V' || e.key === 'v')) {
+        e.preventDefault()
+        this._onPasteShortcut?.()
+        return
+      }
+      // Ctrl+C：拉取设备剪贴板到浏览器
+      if (!e.shiftKey && (e.code === 'KeyC' || e.key === 'c' || e.key === 'C')) {
+        e.preventDefault()
+        this._onCopyShortcut?.()
+        return
+      }
+    }
+
     const metaState = computeMetaState(e)
 
     // 可打印字符（单字符 key，且无 Ctrl/Meta 修饰）走文本输入，仅在 keydown 注入一次

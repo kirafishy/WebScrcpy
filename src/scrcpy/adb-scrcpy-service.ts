@@ -11,6 +11,7 @@ import { SCRCPY_DEFAULT_OPTIONS } from './types'
 export interface ScrcpyClientResult {
   videoStream: AsyncIterable<ScrcpyVideoPacket>
   audioStream?: AsyncIterable<ScrcpyVideoPacket> | null
+  clipboardStream?: AsyncIterable<string> | null
   controller: ScrcpyControllerInterface
   close(): Promise<void>
 }
@@ -26,6 +27,7 @@ export class AdbScrcpyService implements ScrcpyServiceInterface {
   private _stateCallbacks: Array<(state: ScrcpyState) => void> = []
   private _videoStream: AsyncIterable<ScrcpyVideoPacket> | null = null
   private _audioStream: AsyncIterable<ScrcpyVideoPacket> | null = null
+  private _clipboardStream: AsyncIterable<string> | null = null
   private _controller: ScrcpyControllerInterface | null = null
   private _clientClose: (() => Promise<void>) | null = null
 
@@ -54,6 +56,7 @@ export class AdbScrcpyService implements ScrcpyServiceInterface {
 
       this._videoStream = result.videoStream
       this._audioStream = result.audioStream ?? null
+      this._clipboardStream = result.clipboardStream ?? null
       this._controller = result.controller
       this._clientClose = result.close
       this.setState('streaming')
@@ -70,6 +73,7 @@ export class AdbScrcpyService implements ScrcpyServiceInterface {
     }
     this._videoStream = null
     this._audioStream = null
+    this._clipboardStream = null
     this._controller = null
     this.setState('stopped')
   }
@@ -84,6 +88,10 @@ export class AdbScrcpyService implements ScrcpyServiceInterface {
 
   getAudioStream(): AsyncIterable<ScrcpyVideoPacket> | null {
     return this._audioStream
+  }
+
+  getClipboardStream(): AsyncIterable<string> | null {
+    return this._clipboardStream
   }
 
   getController(): ScrcpyControllerInterface | null {

@@ -11,6 +11,7 @@ function createMockController(): ScrcpyControllerInterface {
     setScreenPower: vi.fn(),
     backOrScreenOn: vi.fn(),
     resetVideo: vi.fn(),
+    setClipboard: vi.fn(),
   }
 }
 
@@ -150,6 +151,31 @@ describe('ControlBridge', () => {
       )
       expect(controller.injectKeycode).toHaveBeenCalledWith('down', 29, 4096)
       expect(controller.injectText).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('剪贴板快捷键', () => {
+    it('Ctrl+C 触发 onCopy 并 preventDefault，不下发 keycode', () => {
+      const onCopy = vi.fn()
+      const onPaste = vi.fn()
+      bridge.setClipboardShortcuts(onCopy, onPaste)
+      bridge.attach(canvas)
+      const event = new KeyboardEvent('keydown', { key: 'c', code: 'KeyC', ctrlKey: true, bubbles: true, cancelable: true })
+      canvas.dispatchEvent(event)
+      expect(onCopy).toHaveBeenCalledOnce()
+      expect(event.defaultPrevented).toBe(true)
+      expect(controller.injectKeycode).not.toHaveBeenCalled()
+    })
+
+    it('Ctrl+Shift+V 触发 onPaste 并 preventDefault', () => {
+      const onCopy = vi.fn()
+      const onPaste = vi.fn()
+      bridge.setClipboardShortcuts(onCopy, onPaste)
+      bridge.attach(canvas)
+      const event = new KeyboardEvent('keydown', { key: 'v', code: 'KeyV', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true })
+      canvas.dispatchEvent(event)
+      expect(onPaste).toHaveBeenCalledOnce()
+      expect(event.defaultPrevented).toBe(true)
     })
   })
 

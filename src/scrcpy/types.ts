@@ -36,6 +36,7 @@ export interface ScrcpyControllerInterface {
   setScreenPower(on: boolean): void
   backOrScreenOn(): void
   resetVideo(): void
+  setClipboard(text: string, paste: boolean): void
 }
 
 export interface ScrcpyServiceInterface {

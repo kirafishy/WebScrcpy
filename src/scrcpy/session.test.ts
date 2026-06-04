@@ -11,6 +11,7 @@ function createMockDeps() {
     setScreenPower: vi.fn(),
     backOrScreenOn: vi.fn(),
     resetVideo: vi.fn(),
+    setClipboard: vi.fn(),
   }
 
   const packets: ScrcpyVideoPacket[] = [
@@ -129,7 +130,7 @@ describe('ScrcpySession', () => {
           yield p
         }
       })(),
-      controller: { injectTouch: vi.fn(), injectKeycode: vi.fn(), injectScroll: vi.fn(), injectText: vi.fn(), setScreenPower: vi.fn(), backOrScreenOn: vi.fn(), resetVideo: vi.fn() },
+      controller: { injectTouch: vi.fn(), injectKeycode: vi.fn(), injectScroll: vi.fn(), injectText: vi.fn(), setScreenPower: vi.fn(), backOrScreenOn: vi.fn(), resetVideo: vi.fn(), setClipboard: vi.fn() },
       close: vi.fn(async () => {}),
     }))
     const session = new ScrcpySession({} as any, vi.fn(async () => new ReadableStream<Uint8Array>()), mockStartScrcpy)
