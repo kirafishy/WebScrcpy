@@ -1,5 +1,9 @@
-import { mapMouseToDevice, mapKeyToAndroid } from './input-mapper'
-import type { ScrcpyControllerInterface, TouchAction } from './types'
+import { mapMouseToDevice, mapKeyToAndroid, computeMetaState } from './input-mapper'
+import type { KeyAction, ScrcpyControllerInterface, TouchAction } from './types'
+
+// Android keycode 常量
+const KEYCODE_HOME = 3
+const KEYCODE_BACK = 4
 
 export class ControlBridge {
   private _controller: ScrcpyControllerInterface
@@ -11,6 +15,7 @@ export class ControlBridge {
   private _onMouseDown = (e: MouseEvent) => this.handleMouseDown(e)
   private _onMouseMove = (e: MouseEvent) => this.handleMouseMove(e)
   private _onMouseUp = (e: MouseEvent) => this.handleMouseUp(e)
+  private _onContextMenu = (e: MouseEvent) => this.handleContextMenu(e)
   private _onWheel = (e: WheelEvent) => this.handleWheel(e)
   private _onKeyDown = (e: KeyboardEvent) => this.handleKey(e, 'down')
   private _onKeyUp = (e: KeyboardEvent) => this.handleKey(e, 'up')
@@ -26,6 +31,7 @@ export class ControlBridge {
     canvas.addEventListener('mousedown', this._onMouseDown)
     canvas.addEventListener('mousemove', this._onMouseMove)
     canvas.addEventListener('mouseup', this._onMouseUp)
+    canvas.addEventListener('contextmenu', this._onContextMenu)
     canvas.addEventListener('wheel', this._onWheel)
     canvas.addEventListener('keydown', this._onKeyDown)
     canvas.addEventListener('keyup', this._onKeyUp)
@@ -41,6 +47,7 @@ export class ControlBridge {
     canvas.removeEventListener('mousedown', this._onMouseDown)
     canvas.removeEventListener('mousemove', this._onMouseMove)
     canvas.removeEventListener('mouseup', this._onMouseUp)
+    canvas.removeEventListener('contextmenu', this._onContextMenu)
     canvas.removeEventListener('wheel', this._onWheel)
     canvas.removeEventListener('keydown', this._onKeyDown)
     canvas.removeEventListener('keyup', this._onKeyUp)
@@ -58,9 +65,20 @@ export class ControlBridge {
     this._controller.injectTouch(action, x, y, this._deviceWidth, this._deviceHeight)
   }
 
+  // 注入一次完整的按键（down + up），用于鼠标键映射到 Android 按键
+  private tapKeycode(keycode: number): void {
+    this._controller.injectKeycode('down', keycode, 0)
+    this._controller.injectKeycode('up', keycode, 0)
+  }
+
   private handleMouseDown(e: MouseEvent): void {
-    this._mouseDown = true
-    this.injectTouch('down', e)
+    // 0=左键（触控），1=中键（Home），2=右键（交由 contextmenu 处理）
+    if (e.button === 0) {
+      this._mouseDown = true
+      this.injectTouch('down', e)
+    } else if (e.button === 1) {
+      this.tapKeycode(KEYCODE_HOME)
+    }
   }
 
   private handleMouseMove(e: MouseEvent): void {
@@ -69,8 +87,15 @@ export class ControlBridge {
   }
 
   private handleMouseUp(e: MouseEvent): void {
+    if (e.button !== 0) return
     this._mouseDown = false
     this.injectTouch('up', e)
+  }
+
+  private handleContextMenu(e: MouseEvent): void {
+    // 右键 → 返回键，阻止浏览器右键菜单
+    e.preventDefault()
+    this.tapKeycode(KEYCODE_BACK)
   }
 
   private handleWheel(e: WheelEvent): void {
@@ -81,9 +106,21 @@ export class ControlBridge {
     this._controller.injectScroll(x, y, dx, dy, this._deviceWidth, this._deviceHeight)
   }
 
-  private handleKey(e: KeyboardEvent, action: 'down' | 'up'): void {
+  private handleKey(e: KeyboardEvent, action: KeyAction): void {
+    const metaState = computeMetaState(e)
+
+    // 可打印字符（单字符 key，且无 Ctrl/Meta 修饰）走文本输入，仅在 keydown 注入一次
+    const isPrintable = e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey
+    if (isPrintable) {
+      if (action === 'down') {
+        this._controller.injectText(e.key)
+      }
+      return
+    }
+
+    // 功能键 / 方向键 / 修饰组合走 keycode
     const keycode = mapKeyToAndroid(e.code)
     if (keycode === null) return
-    this._controller.injectKeycode(action, keycode, 0)
+    this._controller.injectKeycode(action, keycode, metaState)
   }
 }

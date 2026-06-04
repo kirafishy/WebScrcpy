@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { mapMouseToDevice, mapKeyToAndroid } from './input-mapper'
+import { AndroidKeyEventMeta } from '@yume-chan/scrcpy'
+import { mapMouseToDevice, mapKeyToAndroid, computeMetaState } from './input-mapper'
 
 describe('mapMouseToDevice', () => {
   it('将 canvas 中心点映射到设备中心', () => {
@@ -67,5 +68,44 @@ describe('mapKeyToAndroid', () => {
 
   it('未知按键返回 null', () => {
     expect(mapKeyToAndroid('UnknownKey')).toBeNull()
+  })
+})
+
+describe('computeMetaState', () => {
+  const noMods = { ctrlKey: false, shiftKey: false, altKey: false, metaKey: false }
+
+  it('无修饰键返回 0', () => {
+    expect(computeMetaState(noMods)).toBe(0)
+  })
+
+  it('单独 Ctrl', () => {
+    expect(computeMetaState({ ...noMods, ctrlKey: true })).toBe(AndroidKeyEventMeta.Ctrl)
+  })
+
+  it('单独 Shift', () => {
+    expect(computeMetaState({ ...noMods, shiftKey: true })).toBe(AndroidKeyEventMeta.Shift)
+  })
+
+  it('单独 Alt', () => {
+    expect(computeMetaState({ ...noMods, altKey: true })).toBe(AndroidKeyEventMeta.Alt)
+  })
+
+  it('单独 Meta', () => {
+    expect(computeMetaState({ ...noMods, metaKey: true })).toBe(AndroidKeyEventMeta.Meta)
+  })
+
+  it('Ctrl+Shift 组合为位掩码并集', () => {
+    expect(computeMetaState({ ...noMods, ctrlKey: true, shiftKey: true })).toBe(
+      AndroidKeyEventMeta.Ctrl | AndroidKeyEventMeta.Shift,
+    )
+  })
+
+  it('全部修饰键组合', () => {
+    expect(computeMetaState({ ctrlKey: true, shiftKey: true, altKey: true, metaKey: true })).toBe(
+      AndroidKeyEventMeta.Ctrl |
+        AndroidKeyEventMeta.Shift |
+        AndroidKeyEventMeta.Alt |
+        AndroidKeyEventMeta.Meta,
+    )
   })
 })

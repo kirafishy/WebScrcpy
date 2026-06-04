@@ -1,3 +1,4 @@
+import { AndroidKeyEventMeta } from '@yume-chan/scrcpy'
 import { KEYCODE_MAP } from './keycode-map'
 
 /**
@@ -26,6 +27,23 @@ export function mapMouseToDevice(
  */
 export function mapKeyToAndroid(code: string): number | null {
   return KEYCODE_MAP[code] ?? null
+}
+
+/**
+ * 从 KeyboardEvent 的修饰键状态计算 Android metaState 位掩码
+ */
+export function computeMetaState(e: {
+  ctrlKey: boolean
+  shiftKey: boolean
+  altKey: boolean
+  metaKey: boolean
+}): number {
+  let meta = 0
+  if (e.ctrlKey) meta |= AndroidKeyEventMeta.Ctrl
+  if (e.shiftKey) meta |= AndroidKeyEventMeta.Shift
+  if (e.altKey) meta |= AndroidKeyEventMeta.Alt
+  if (e.metaKey) meta |= AndroidKeyEventMeta.Meta
+  return meta
 }
 
 function clamp(value: number, min: number, max: number): number {

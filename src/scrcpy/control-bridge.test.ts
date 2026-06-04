@@ -107,13 +107,13 @@ describe('ControlBridge', () => {
   })
 
   describe('键盘事件', () => {
-    it('keydown 触发 injectKeycode down', () => {
+    it('keydown 功能键触发 injectKeycode down', () => {
       bridge.attach(canvas)
       canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter', bubbles: true }))
       expect(controller.injectKeycode).toHaveBeenCalledWith('down', 66, 0)
     })
 
-    it('keyup 触发 injectKeycode up', () => {
+    it('keyup 功能键触发 injectKeycode up', () => {
       bridge.attach(canvas)
       canvas.dispatchEvent(new KeyboardEvent('keyup', { code: 'Enter', bubbles: true }))
       expect(controller.injectKeycode).toHaveBeenCalledWith('up', 66, 0)
@@ -123,6 +123,57 @@ describe('ControlBridge', () => {
       bridge.attach(canvas)
       canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'UnknownKey', bubbles: true }))
       expect(controller.injectKeycode).not.toHaveBeenCalled()
+    })
+
+    it('可打印字符 keydown 走 injectText 而非 keycode', () => {
+      bridge.attach(canvas)
+      canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', code: 'KeyA', bubbles: true }))
+      expect(controller.injectText).toHaveBeenCalledWith('a')
+      expect(controller.injectKeycode).not.toHaveBeenCalled()
+    })
+
+    it('可打印字符 keyup 不重复注入', () => {
+      bridge.attach(canvas)
+      canvas.dispatchEvent(new KeyboardEvent('keyup', { key: 'a', code: 'KeyA', bubbles: true }))
+      expect(controller.injectText).not.toHaveBeenCalled()
+      expect(controller.injectKeycode).not.toHaveBeenCalled()
+    })
+
+    it('Ctrl 组合键走 keycode 并带 metaState', () => {
+      bridge.attach(canvas)
+      // AndroidKeyEventMeta.Ctrl = 4096
+      canvas.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'a', code: 'KeyA', ctrlKey: true, bubbles: true }),
+      )
+      expect(controller.injectKeycode).toHaveBeenCalledWith('down', 29, 4096)
+      expect(controller.injectText).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('鼠标按键区分', () => {
+    it('右键 contextmenu 触发 Back keycode 并 preventDefault', () => {
+      bridge.attach(canvas)
+      const event = new MouseEvent('contextmenu', { clientX: 100, clientY: 200, bubbles: true, cancelable: true })
+      canvas.dispatchEvent(event)
+      // Back = 4，down + up
+      expect(controller.injectKeycode).toHaveBeenCalledWith('down', 4, 0)
+      expect(controller.injectKeycode).toHaveBeenCalledWith('up', 4, 0)
+      expect(event.defaultPrevented).toBe(true)
+    })
+
+    it('中键 mousedown 触发 Home keycode', () => {
+      bridge.attach(canvas)
+      canvas.dispatchEvent(new MouseEvent('mousedown', { button: 1, clientX: 100, clientY: 200, bubbles: true }))
+      // Home = 3，down + up
+      expect(controller.injectKeycode).toHaveBeenCalledWith('down', 3, 0)
+      expect(controller.injectKeycode).toHaveBeenCalledWith('up', 3, 0)
+      expect(controller.injectTouch).not.toHaveBeenCalled()
+    })
+
+    it('右键 mousedown 不触发 injectTouch', () => {
+      bridge.attach(canvas)
+      canvas.dispatchEvent(new MouseEvent('mousedown', { button: 2, clientX: 100, clientY: 200, bubbles: true }))
+      expect(controller.injectTouch).not.toHaveBeenCalled()
     })
   })
 
