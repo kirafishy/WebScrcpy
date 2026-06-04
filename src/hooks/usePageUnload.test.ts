@@ -12,7 +12,7 @@ describe('registerDisconnectHandler', () => {
       removeEventListener: vi.fn(),
     }
 
-    const cleanup = registerDisconnectHandler(usb as unknown as USB, 'ABC123', onDisconnect)
+    const cleanup = registerDisconnectHandler(usb as unknown as EventTarget, 'ABC123', onDisconnect)
 
     listeners[0]({ device: { serialNumber: 'ABC123' } })
     expect(onDisconnect).toHaveBeenCalledOnce()
@@ -31,7 +31,7 @@ describe('registerDisconnectHandler', () => {
       removeEventListener: vi.fn(),
     }
 
-    registerDisconnectHandler(usb as unknown as USB, 'ABC123', onDisconnect)
+    registerDisconnectHandler(usb as unknown as EventTarget, 'ABC123', onDisconnect)
 
     listeners[0]({ device: { serialNumber: 'OTHER' } })
     expect(onDisconnect).not.toHaveBeenCalled()

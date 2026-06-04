@@ -7,7 +7,7 @@ interface UsbDisconnectEvent {
 }
 
 export function registerDisconnectHandler(
-  usb: USB,
+  usb: { addEventListener: EventTarget['addEventListener']; removeEventListener: EventTarget['removeEventListener'] },
   serial: string,
   onDisconnect: () => void,
 ): () => void {

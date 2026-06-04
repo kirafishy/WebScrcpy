@@ -1,9 +1,9 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { checkWebUsbSupport } from './useWebUsbSupport'
 
 describe('checkWebUsbSupport', () => {
   it('navigator.usb 存在时返回 supported', () => {
-    const nav = { usb: {} } as Navigator
+    const nav = { usb: {} } as unknown as Navigator
     expect(checkWebUsbSupport(nav, true)).toEqual({ supported: true })
   })
 
