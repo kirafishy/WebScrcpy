@@ -107,3 +107,36 @@
   渲染与硬件加速，避免重复造轮子踩格式坑。
 - **错误必须可见**：投屏链路任何阶段失败都要暴露到 console 和界面，
   server 日志流必须消费。
+
+## 2026-06-04: 增强阶段（控制 + UI + 持久化 + 音频）
+
+真机投屏成功后的四项增强，由易到难，全部 TDD：
+
+### 模块一：控制增强
+- input-mapper 新增 computeMetaState：从 KeyboardEvent 修饰键计算 AndroidKeyEventMeta 位掩码
+- control-bridge 鼠标按键区分：左键触控、中键 Home、右键 Back（contextmenu preventDefault）
+- 键盘修饰键组合（Ctrl/Shift/Alt），可打印字符走 injectText、功能键走 keycode
+
+### 模块二：UI 打磨
+- MirrorView loading spinner（CSS）、错误重试按钮、全屏按钮
+- 新增 MirrorOptions 组件：分辨率/帧率/码率选择
+- App 接线 options 透传 + handleRetry 复用上次参数
+
+### 模块三：配置持久化
+- 新增 src/storage/config-store.ts：封装 idb（库 webscrcpy / store deviceConfigs / keyPath serial）
+- App 连接后回填上次参数，streaming 时保存
+- fake-indexeddb 跑真实 idb 逻辑测试
+
+### 模块四：音频投屏（自研解码器）
+- start-scrcpy-real 启用 Opus 音频流，必须消费避免背压
+- 新增 audio-player.ts：WebCodecsAudioPlayer（AudioDecoder opus 48kHz/2ch + AudioContext 播放队列 + GainNode 静音）
+- session 编排音频，MirrorView 静音按钮（默认静音，符合自动播放策略）
+
+131 tests pass, build success。
+
+### 架构决策
+- **不接入 Zustand store**：App 用 useState，store 仅测试用（架构分裂沿用）。
+  配置持久化新建独立 IndexedDB 模块，不动现有状态管理。
+- **音频自研解码器**：官方 @yume-chan/scrcpy-decoder-webcodecs 无音频解码器，
+  用 WebCodecs AudioDecoder + Web Audio API 自研。Opus 48kHz/2ch（scrcpy 固定约定）。
+- **默认静音**：浏览器自动播放策略要求 user-gesture，取消静音时 AudioContext.resume。

@@ -2,17 +2,27 @@
 
 ## 当前状态
 
-Scrcpy 全链路投屏**已在真机验证成功**（OnePlus PKX110 / Android 16，
-Chrome + USB）。画面正常显示。87 个测试通过，build 成功。
+Scrcpy 投屏 + 四项增强完成。真机投屏已验证成功（OnePlus PKX110 /
+Android 16，Chrome + USB）。控制增强、UI 打磨、配置持久化、音频投屏
+均已编码完成。131 个测试通过，build 成功。
 
 ## 已完成
 
 - 项目骨架（React + Vite + Companion Service）
 - WebUSB/WebADB 设备连接（传输层 + 状态管理 + UI）
-- Scrcpy 投屏全链路：推送 server.jar → 启动 → 视频流 WebCodecs 解码 → Canvas 渲染 → 鼠标/键盘/滚轮控制转发
-- App 集成：设备连接 → 开始投屏 → MirrorView → 停止
-- scrcpy server 下载脚本（npm run fetch-server）
-- 真机端到端验证通过
+- Scrcpy 投屏全链路：推送 → 启动 → WebCodecs 解码 → Canvas 渲染 → 控制
+- scrcpy server 下载脚本（npm run fetch-server，v3.3.3）
+- 真机端到端验证通过（核心投屏）
+- **控制增强**：鼠标左/中/右键区分（触控/Home/Back）、修饰键组合、文本输入
+- **UI 打磨**：loading spinner、错误重试、全屏、投屏参数面板（MirrorOptions）
+- **配置持久化**：IndexedDB（src/storage/config-store.ts），按 serial 记忆参数
+- **音频投屏**：自研 WebCodecsAudioPlayer（Opus 解码 + Web Audio 播放 + 静音）
+
+## ⚠️ 本阶段新增功能待真机验证
+
+已编码 + 单测通过，但尚未真机端到端验证：右键返回/中键 Home/修饰键组合/
+文本输入、loading/重试/全屏/参数面板、重连参数回填、**音频**（风险最高，
+Opus 假定 48kHz/2ch，实际不符需调 audio-player.ts；默认静音需手动取消）。
 
 ## 文件结构
 
