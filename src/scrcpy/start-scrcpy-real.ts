@@ -32,7 +32,25 @@ export async function startScrcpyReal(
 
   const client = await AdbScrcpyClient.start(adb, SCRCPY_SERVER_PATH, scrcpyOptions)
 
+  // 消费 server 的 stdout/stderr 日志。必须消费，否则未读取的 stream
+  // 会造成背压，阻塞整个 ADB 连接（表现为 "Socket closed"）。
+  // 同时这是排查 server 端崩溃原因的唯一途径。
+  consumeServerOutput(client.output)
+
+  // 监听 server 进程退出，便于诊断异常退出
+  client.exited
+    .then(() => console.warn('[scrcpy server] 进程已退出'))
+    .catch((error) => console.error('[scrcpy server] 异常退出', error))
+
   const videoStreamData = await client.videoStream
+  if (!videoStreamData) {
+    throw new Error('未获取到视频流（video stream 为 undefined）')
+  }
+  console.info('[scrcpy] 视频流就绪', {
+    width: videoStreamData.width,
+    height: videoStreamData.height,
+    codec: videoStreamData.metadata.codec,
+  })
   const videoIterable = createVideoIterable(videoStreamData.stream as unknown as ReadableStream<ScrcpyMediaStreamPacket>)
 
   const controller: ScrcpyControllerInterface | null = client.controller
@@ -43,6 +61,23 @@ export async function startScrcpyReal(
     videoStream: videoIterable,
     controller: controller!,
     close: () => client.close(),
+  }
+}
+
+async function consumeServerOutput(output: {
+  getReader(): { read(): Promise<{ done: boolean; value?: string }>; releaseLock(): void }
+}): Promise<void> {
+  const reader = output.getReader()
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (value) console.info('[scrcpy server]', value.trimEnd())
+    }
+  } catch (error) {
+    console.error('[scrcpy server] 日志流错误', error)
+  } finally {
+    reader.releaseLock()
   }
 }
 
