@@ -22,6 +22,9 @@ const TYPE_DIRECTORY = 4
 const PUSH_DIR = '/sdcard/Download/WebScrcpy'
 const APK_TMP = '/data/local/tmp/webscrcpy-install.apk'
 
+// 常用目录置顶顺序
+const PINNED_DIRS = ['Download', 'DCIM', 'Pictures']
+
 function joinPath(dir: string, name: string): string {
   return dir.endsWith('/') ? `${dir}${name}` : `${dir}/${name}`
 }
@@ -61,9 +64,16 @@ export function createFileService(adb: Adb): FileService {
             size: Number(e.size),
             mtime: Number(e.mtime),
           }))
-        // 目录优先，组内按名称排序
+        // 目录优先；常用目录置顶；组内按名称排序
         mapped.sort((a, b) => {
           if (a.isDirectory !== b.isDirectory) return a.isDirectory ? -1 : 1
+          const pa = PINNED_DIRS.indexOf(a.name)
+          const pb = PINNED_DIRS.indexOf(b.name)
+          if (a.isDirectory && b.isDirectory && (pa !== -1 || pb !== -1)) {
+            if (pa === -1) return 1
+            if (pb === -1) return -1
+            return pa - pb
+          }
           return a.name.localeCompare(b.name)
         })
         return mapped

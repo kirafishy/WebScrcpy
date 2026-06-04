@@ -30,6 +30,15 @@ describe('FileTree', () => {
     expect(service.list).toHaveBeenCalledWith('/sdcard/')
   })
 
+  it('默认隐藏点开头文件，开关后显示', async () => {
+    const service = createMockService([entry('.hidden', false), entry('visible.txt', false)])
+    render(<FileTree service={service} rootPath="/sdcard/" />)
+    await waitFor(() => expect(screen.getByText('visible.txt')).toBeDefined())
+    expect(screen.queryByText('.hidden')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '显示隐藏文件' }))
+    expect(screen.getByText('.hidden')).toBeDefined()
+  })
+
   it('点击目录加载子目录', async () => {
     const service = createMockService([entry('Download', true)])
     render(<FileTree service={service} rootPath="/sdcard/" />)

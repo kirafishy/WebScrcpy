@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Folder, File as FileIcon, Download, Trash2, RefreshCw, Upload, PackagePlus, ArrowUp } from 'lucide-react'
+import { Folder, File as FileIcon, Download, Trash2, RefreshCw, Upload, PackagePlus, ArrowUp, Eye, EyeOff } from 'lucide-react'
 import type { FileEntry, FileService } from '../files/file-service'
 
 interface FileTreeProps {
@@ -12,8 +12,11 @@ export function FileTree({ service, rootPath }: FileTreeProps) {
   const [entries, setEntries] = useState<FileEntry[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [showHidden, setShowHidden] = useState(false)
   const uploadRef = useRef<HTMLInputElement>(null)
   const apkRef = useRef<HTMLInputElement>(null)
+
+  const visibleEntries = showHidden ? entries : entries.filter((e) => !e.name.startsWith('.'))
 
   const load = useCallback(
     async (target: string) => {
@@ -110,6 +113,15 @@ export function FileTree({ service, rootPath }: FileTreeProps) {
         <button type="button" onClick={() => apkRef.current?.click()} aria-label="安装 APK">
           <PackagePlus size={15} aria-hidden="true" /> 装 APK
         </button>
+        <button
+          type="button"
+          onClick={() => setShowHidden((v) => !v)}
+          aria-label={showHidden ? '隐藏隐藏文件' : '显示隐藏文件'}
+          aria-pressed={showHidden}
+        >
+          {showHidden ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
+          {showHidden ? '隐藏' : '显示'}隐藏文件
+        </button>
         <input ref={uploadRef} type="file" hidden onChange={onUpload} />
         <input ref={apkRef} type="file" accept=".apk" hidden onChange={onInstallApk} />
       </div>
@@ -122,7 +134,7 @@ export function FileTree({ service, rootPath }: FileTreeProps) {
       {loading && <p className="file-tree-loading">加载中...</p>}
 
       <ul className="file-tree-list">
-        {entries.map((entry) => (
+        {visibleEntries.map((entry) => (
           <li key={entry.path} className="file-tree-item">
             {entry.isDirectory ? (
               <button type="button" className="file-tree-name" onClick={() => openDir(entry)}>

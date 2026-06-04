@@ -45,6 +45,8 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
   const [mirrorError, setMirrorError] = useState<string | null>(null)
   const [muted, setMuted] = useState(true)
   const [recording, setRecording] = useState(false)
+  const [clipboardSync, setClipboardSync] = useState(true)
+  const clipboardSyncRef = useRef(true)
   const [rightTab, setRightTab] = useState('files')
   const [keymapScheme, setKeymapScheme] = useState<KeymapScheme>({ id: 'default', name: '默认', controls: [] })
   const [keymapMode, setKeymapMode] = useState(false)
@@ -178,15 +180,18 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
     })
     sessionRef.current = session
 
-    // 设备剪贴板变化 → 写入浏览器剪贴板
+    // 设备剪贴板变化 → 写入浏览器剪贴板（受剪贴板同步开关控制）
     session.onDeviceClipboard((text) => {
+      if (!clipboardSyncRef.current) return
       navigator.clipboard?.writeText(text).catch((e) => console.warn('[写浏览器剪贴板失败]', e))
     })
     // Ctrl+C / Ctrl+Shift+V 快捷键
     session.setClipboardShortcuts(
       () => handlePullClipboard(),
       () => handlePushClipboard(),
-      (text) => session.setDeviceClipboard(text, true),
+      (text) => {
+        if (clipboardSyncRef.current) session.setDeviceClipboard(text, true)
+      },
     )
 
     // 等 canvas ref 挂载后再 start
@@ -234,6 +239,12 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
 
   function handleFullscreen() {
     canvasRef.current?.requestFullscreen?.().catch(() => {})
+  }
+
+  function handleToggleClipboardSync() {
+    const next = !clipboardSync
+    setClipboardSync(next)
+    clipboardSyncRef.current = next
   }
 
   // 取第一台支持 getAdb 的已连接设备创建文件服务
@@ -389,6 +400,14 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
             </div>
           ))}
         </div>
+      </section>
+
+      <section className="settings-section" aria-label="设置">
+        <h2>设置</h2>
+        <label className="setting-toggle">
+          <input type="checkbox" checked={clipboardSync} onChange={handleToggleClipboardSync} />
+          剪贴板同步（设备↔电脑）
+        </label>
       </section>
 
       <section className="companion-status" aria-label="Companion 状态">

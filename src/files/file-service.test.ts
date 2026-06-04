@@ -43,6 +43,21 @@ describe('FileService', () => {
     expect(result[0].path).toBe('/sdcard/adir')
   })
 
+  it('list 常用目录 Download/DCIM/Pictures 置顶', async () => {
+    const { adb } = createMockAdb([
+      makeEntry('Android', 4),
+      makeEntry('Pictures', 4),
+      makeEntry('Download', 4),
+      makeEntry('DCIM', 4),
+      makeEntry('Music', 4),
+    ])
+    const fs = createFileService(adb as any)
+    const names = (await fs.list('/sdcard/')).map((e) => e.name)
+    expect(names.slice(0, 3)).toEqual(['Download', 'DCIM', 'Pictures'])
+    // 其余目录按名排在后面
+    expect(names.slice(3)).toEqual(['Android', 'Music'])
+  })
+
   it('list 标记文件大小与类型', async () => {
     const { adb } = createMockAdb([makeEntry('a.txt', 8, 123, 456)])
     const fs = createFileService(adb as any)
