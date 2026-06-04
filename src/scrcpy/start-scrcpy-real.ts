@@ -1,5 +1,5 @@
 import type { Adb } from '@yume-chan/adb'
-import { AdbScrcpyClient, AdbScrcpyOptions2_1 } from '@yume-chan/adb-scrcpy'
+import { AdbScrcpyClient, AdbScrcpyOptions2_3 } from '@yume-chan/adb-scrcpy'
 import type { ScrcpyMediaStreamPacket } from '@yume-chan/scrcpy'
 import { AndroidKeyEventAction, AndroidMotionEventAction } from '@yume-chan/scrcpy'
 import type { ScrcpyClientResult } from './adb-scrcpy-service'
@@ -14,7 +14,9 @@ export async function startScrcpyReal(
 ): Promise<ScrcpyClientResult> {
   await AdbScrcpyClient.pushServer(adb, binary as any, SCRCPY_SERVER_PATH)
 
-  const scrcpyOptions = new AdbScrcpyOptions2_1({
+  // 客户端协议版本必须与 public/scrcpy-server.jar 二进制版本一致（v2.3），
+  // 否则 server 启动时校验版本号失败并立即退出
+  const scrcpyOptions = new AdbScrcpyOptions2_3({
     video: true,
     audio: false,
     control: true,

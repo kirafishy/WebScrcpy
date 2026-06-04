@@ -30,6 +30,7 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport }: App
   const [deviceError, setDeviceError] = useState<DeviceError | null>(null)
   const [mirrorSerial, setMirrorSerial] = useState<string | null>(null)
   const [scrcpyState, setScrcpyState] = useState<ScrcpyState>('idle')
+  const [mirrorError, setMirrorError] = useState<string | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const sessionRef = useRef<ScrcpySession | null>(null)
 
@@ -83,20 +84,33 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport }: App
     const entry = devices.get(serial)
     if (!entry) return
     const adb = entry.connection.getAdb?.() as Adb | undefined
-    if (!adb) return
+    if (!adb) {
+      setMirrorError('无法获取 ADB 实例（连接不支持 getAdb）')
+      setMirrorSerial(serial)
+      setScrcpyState('error')
+      return
+    }
 
     setMirrorSerial(serial)
     setScrcpyState('idle')
+    setMirrorError(null)
 
     const session = new ScrcpySession(adb)
     session.onStateChange(setScrcpyState)
     sessionRef.current = session
 
     // 等 canvas ref 挂载后再 start
-    requestAnimationFrame(async () => {
-      if (canvasRef.current) {
-        await session.start(canvasRef.current).catch(() => {})
+    requestAnimationFrame(() => {
+      if (!canvasRef.current) {
+        setMirrorError('Canvas 未挂载')
+        setScrcpyState('error')
+        return
       }
+      session.start(canvasRef.current).catch((error) => {
+        console.error('[投屏失败]', error)
+        setMirrorError(formatError(error))
+        setScrcpyState('error')
+      })
     })
   }
 
@@ -107,12 +121,13 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport }: App
     }
     setMirrorSerial(null)
     setScrcpyState('idle')
+    setMirrorError(null)
   }
 
   if (mirrorSerial) {
     return (
       <main className="app-shell">
-        <MirrorView scrcpyState={scrcpyState} onStop={handleStopMirror} canvasRef={canvasRef} />
+        <MirrorView scrcpyState={scrcpyState} error={mirrorError} onStop={handleStopMirror} canvasRef={canvasRef} />
       </main>
     )
   }
@@ -170,4 +185,16 @@ function healthMessage(health: CompanionHealthStatus | null) {
     return 'Companion Service 在线'
   }
   return health.message
+}
+
+function formatError(error: unknown): string {
+  if (error instanceof Error) {
+    return `${error.name}: ${error.message}`
+  }
+  if (typeof error === 'string') return error
+  try {
+    return JSON.stringify(error)
+  } catch {
+    return String(error)
+  }
 }
