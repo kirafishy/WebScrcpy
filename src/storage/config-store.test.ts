@@ -60,4 +60,26 @@ describe('ConfigStore', () => {
     const got = await store.getDeviceConfig('d3')
     expect(got).toBeUndefined()
   })
+
+  it('keymaps：save 后 get 返回方案', async () => {
+    const schemes = [
+      { id: 'k1', name: '方案A', controls: [{ id: 'c1', type: 'tap' as const, key: 'KeyE', x: 0.5, y: 0.5 }] },
+    ]
+    await store.saveKeymaps('dev-k', schemes)
+    const got = await store.getKeymaps('dev-k')
+    expect(got).toEqual(schemes)
+  })
+
+  it('keymaps：未保存返回空数组', async () => {
+    const got = await store.getKeymaps('nope')
+    expect(got).toEqual([])
+  })
+
+  it('keymaps：覆盖更新', async () => {
+    await store.saveKeymaps('dev-k2', [{ id: 'a', name: 'A', controls: [] }])
+    await store.saveKeymaps('dev-k2', [{ id: 'b', name: 'B', controls: [] }])
+    const got = await store.getKeymaps('dev-k2')
+    expect(got).toHaveLength(1)
+    expect(got[0].id).toBe('b')
+  })
 })

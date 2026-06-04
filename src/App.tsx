@@ -1,5 +1,5 @@
 import { MonitorSmartphone } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Adb } from '@yume-chan/adb'
 import type { AdbConnection, AdbTransportService } from './adb/transport'
 import type { ConnectionState, DeviceError, DeviceInfo } from './adb/types'
@@ -12,6 +12,10 @@ import { MirrorView } from './components/MirrorView'
 import { AppLayout } from './components/AppLayout'
 import { Tabs } from './components/Tabs'
 import { FileTree } from './components/FileTree'
+import { KeymapEditor } from './components/KeymapEditor'
+import { KeymapOverlay } from './components/KeymapOverlay'
+import { KeymapBridge } from './keymap/keymap-bridge'
+import type { KeymapScheme } from './keymap/types'
 import { createFileService } from './files/file-service'
 import { ScrcpySession } from './scrcpy/session'
 import { SCRCPY_DEFAULT_OPTIONS, type ScrcpyStartOptions, type ScrcpyState } from './scrcpy/types'
@@ -42,6 +46,9 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
   const [muted, setMuted] = useState(true)
   const [recording, setRecording] = useState(false)
   const [rightTab, setRightTab] = useState('files')
+  const [keymapScheme, setKeymapScheme] = useState<KeymapScheme>({ id: 'default', name: '默认', controls: [] })
+  const [keymapMode, setKeymapMode] = useState(false)
+  const keymapBridgeRef = useRef<KeymapBridge | null>(null)
   const [deviceOptions, setDeviceOptions] = useState<Map<string, Required<ScrcpyStartOptions>>>(new Map())
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const sessionRef = useRef<ScrcpySession | null>(null)
@@ -160,6 +167,13 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
         getConfigStore()
           .saveDeviceConfig({ serial, options, updatedAt: Date.now() })
           .catch((error) => console.warn('[配置保存失败]', error))
+        // 加载该设备已保存的按键映射方案
+        getConfigStore()
+          .getKeymaps(serial)
+          .then((schemes) => {
+            if (schemes.length) setKeymapScheme(schemes[0])
+          })
+          .catch((e) => console.warn('[加载按键映射失败]', e))
       }
     })
     sessionRef.current = session
@@ -245,6 +259,45 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
       } catch (e) {
         console.error('[拖拽处理失败]', file.name, e)
       }
+    }
+  }
+
+  // 切换按键映射运行模式
+  function toggleKeymapMode() {
+    const session = sessionRef.current
+    if (!session) return
+    const next = !keymapMode
+    setKeymapMode(next)
+    session.setKeymapMode(next)
+    if (next) {
+      const bridge = new KeymapBridge(keymapScheme, session)
+      keymapBridgeRef.current = bridge
+      if (canvasRef.current) bridge.attach(canvasRef.current)
+    } else {
+      keymapBridgeRef.current?.detach()
+      keymapBridgeRef.current = null
+    }
+  }
+
+  // `~`（Backquote）切换映射模式
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.code === 'Backquote' && mirrorSerial) {
+        e.preventDefault()
+        toggleKeymapMode()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  // 按键映射方案变更 → 持久化（按设备 serial）
+  function handleKeymapChange(scheme: KeymapScheme) {
+    setKeymapScheme(scheme)
+    if (mirrorSerial) {
+      getConfigStore()
+        .saveKeymaps(mirrorSerial, [scheme])
+        .catch((e) => console.warn('[保存按键映射失败]', e))
     }
   }
 
@@ -368,6 +421,20 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
       onRetry={handleRetry}
       onDropFiles={handleDropFiles}
       toolbar={toolbar}
+      overlay={
+        (keymapScheme.controls.length > 0 || rightTab === 'keymap') && (
+          <KeymapOverlay
+            controls={keymapScheme.controls}
+            editing={rightTab === 'keymap' && !keymapMode}
+            onMove={(id, x, y) =>
+              handleKeymapChange({
+                ...keymapScheme,
+                controls: keymapScheme.controls.map((c) => (c.id === id ? { ...c, x, y } : c)),
+              })
+            }
+          />
+        )
+      }
       canvasRef={canvasRef}
     />
   ) : (
@@ -389,6 +456,18 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
           ),
         },
         { key: 'ai', label: 'AI 对话', content: <p className="center-placeholder">AI 对话（预留）</p> },
+        {
+          key: 'keymap',
+          label: '按键映射',
+          content: (
+            <div className="keymap-tab">
+              <p className="keymap-hint">
+                {keymapMode ? '映射运行中（按 ~ 退出）' : '编辑模式：拖动画面上的控件调位置，按 ~ 进入映射'}
+              </p>
+              <KeymapEditor scheme={keymapScheme} onChange={handleKeymapChange} />
+            </div>
+          ),
+        },
       ]}
     />
   )

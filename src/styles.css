@@ -502,3 +502,63 @@ button.file-tree-name {
   font-size: 0.85rem;
   pointer-events: none;
 }
+
+/* 按键映射覆盖层 */
+.keymap-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.keymap-overlay--editing {
+  pointer-events: auto;
+}
+.keymap-marker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  min-width: 36px;
+  height: 36px;
+  padding: 0 6px;
+  border-radius: 50%;
+  border: 2px solid #38bdf8;
+  background: rgba(15, 23, 42, 0.55);
+  color: #e0f2fe;
+  font-size: 0.72rem;
+  cursor: default;
+}
+.keymap-overlay--editing .keymap-marker {
+  cursor: grab;
+}
+.keymap-marker--selected {
+  border-color: #fbbf24;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.5);
+}
+.keymap-marker--joystick { border-style: dashed; }
+
+/* 按键映射编辑器 */
+.keymap-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 0.82rem;
+}
+.keymap-editor-add { display: flex; gap: 6px; }
+.keymap-editor-add button {
+  flex: 1;
+  padding: 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
+.keymap-editor-list { list-style: none; margin: 0; padding: 0; }
+.keymap-editor-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  border-bottom: 1px solid #f1f5f9;
+}
+.keymap-editor-item span { flex: 1; }
+.keymap-editor-item input { width: 70px; }
+.keymap-editor-json { display: flex; flex-direction: column; gap: 6px; }
+.keymap-editor-json textarea { font-family: monospace; font-size: 0.75rem; }

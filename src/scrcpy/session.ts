@@ -74,6 +74,26 @@ export class ScrcpySession {
     return this._bridge?.isAttached() ?? false
   }
 
+  /** 暴露 controller 供按键映射层注入触控 */
+  getController() {
+    return this._service.getController()
+  }
+
+  /** 当前视频分辨率（解码后），未就绪返回 null */
+  getResolution(): { width: number; height: number } | null {
+    return this._renderer.getResolution()
+  }
+
+  /** 切换按键映射模式：on 时停用常规鼠标控制，由映射桥接接管 */
+  setKeymapMode(on: boolean): void {
+    if (!this._canvas) return
+    if (on) {
+      this._bridge?.detach()
+    } else if (this._bridge) {
+      this._bridge.attach(this._canvas)
+    }
+  }
+
   // ===== 工具栏操作 =====
 
   /** 按一次硬件键（down + up），用于 Home/Back/AppSwitch/Power/Volume */
