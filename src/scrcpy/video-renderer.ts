@@ -20,6 +20,11 @@ export class WebCodecsVideoRenderer implements VideoRenderer {
   private _writer: WritableStreamDefaultWriter<ScrcpyMediaStreamPacket> | null = null
   private _resolution: { width: number; height: number } | null = null
   private _hasConfiguration = false
+  private _onResolutionChange: ((width: number, height: number) => void) | null = null
+
+  onResolutionChange(callback: (width: number, height: number) => void): void {
+    this._onResolutionChange = callback
+  }
 
   attach(canvas: HTMLCanvasElement): void {
     this._canvas = canvas
@@ -37,6 +42,7 @@ export class WebCodecsVideoRenderer implements VideoRenderer {
 
     this._decoder.sizeChanged(({ width, height }) => {
       this._resolution = { width, height }
+      this._onResolutionChange?.(width, height)
     })
 
     this._writer = this._decoder.writable.getWriter()

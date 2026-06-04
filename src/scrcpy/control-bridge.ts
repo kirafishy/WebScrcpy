@@ -26,6 +26,12 @@ export class ControlBridge {
     this._deviceHeight = deviceHeight
   }
 
+  // 视频解码出真实分辨率后更新设备尺寸，保证触控坐标换算正确
+  setDeviceSize(width: number, height: number): void {
+    this._deviceWidth = width
+    this._deviceHeight = height
+  }
+
   attach(canvas: HTMLCanvasElement): void {
     this._canvas = canvas
     canvas.addEventListener('mousedown', this._onMouseDown)

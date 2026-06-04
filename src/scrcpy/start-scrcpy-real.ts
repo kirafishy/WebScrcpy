@@ -1,7 +1,7 @@
 import type { Adb } from '@yume-chan/adb'
 import { AdbScrcpyClient, AdbScrcpyOptions3_3 } from '@yume-chan/adb-scrcpy'
 import type { ScrcpyMediaStreamPacket } from '@yume-chan/scrcpy'
-import { AndroidKeyEventAction, AndroidMotionEventAction } from '@yume-chan/scrcpy'
+import { AndroidKeyEventAction, AndroidMotionEventAction, AndroidMotionEventButton } from '@yume-chan/scrcpy'
 import type { ScrcpyClientResult } from './adb-scrcpy-service'
 import type { KeyAction, ScrcpyControllerInterface, ScrcpyStartOptions, ScrcpyVideoPacket, TouchAction } from './types'
 
@@ -131,6 +131,9 @@ function createControllerAdapter(
 ): ScrcpyControllerInterface {
   return {
     injectTouch(action: TouchAction, x: number, y: number, width: number, height: number) {
+      // scrcpy 协议：DOWN/MOVE 时 buttons 必须置 Primary，否则 Android 忽略该触控事件
+      // （左键点击无效的根因）。UP 时 buttons 为 0。
+      const pressed = action !== 'up'
       writer.injectTouch({
         action: touchActionToAndroid(action),
         pointerId: BigInt(-1),
@@ -138,9 +141,9 @@ function createControllerAdapter(
         pointerY: Math.round(y),
         videoWidth: width,
         videoHeight: height,
-        pressure: action === 'up' ? 0 : 1,
-        actionButton: 0,
-        buttons: 0,
+        pressure: pressed ? 1 : 0,
+        actionButton: AndroidMotionEventButton.Primary,
+        buttons: pressed ? AndroidMotionEventButton.Primary : AndroidMotionEventButton.None,
       })
     },
     injectKeycode(action: KeyAction, keycode: number, metaState: number) {

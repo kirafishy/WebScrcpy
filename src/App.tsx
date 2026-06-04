@@ -106,6 +106,11 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
     if (mirrorSerial === serial) {
       await handleStopMirror()
     }
+    // 必须真正关闭底层连接释放 WebUSB 设备，否则下次 requestDevice 会卡住
+    const entry = devices.get(serial)
+    if (entry) {
+      await entry.connection.disconnect().catch((error) => console.warn('[断开失败]', error))
+    }
     setDevices((prev) => {
       const next = new Map(prev)
       next.delete(serial)

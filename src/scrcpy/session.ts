@@ -30,6 +30,10 @@ export class ScrcpySession {
   }
 
   async start(canvas: HTMLCanvasElement, options?: ScrcpyStartOptions): Promise<void> {
+    // 解码出真实分辨率后同步给 control bridge，保证触控坐标正确
+    this._renderer.onResolutionChange((width, height) => {
+      this._bridge?.setDeviceSize(width, height)
+    })
     this._renderer.attach(canvas)
     await this._service.start(options)
     this.consumeVideoStream()
