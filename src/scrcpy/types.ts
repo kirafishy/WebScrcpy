@@ -29,7 +29,7 @@ export type TouchAction = 'down' | 'move' | 'up'
 export type KeyAction = 'down' | 'up'
 
 export interface ScrcpyControllerInterface {
-  injectTouch(action: TouchAction, x: number, y: number, width: number, height: number): void
+  injectTouch(action: TouchAction, x: number, y: number, width: number, height: number, pointerId?: bigint): void
   injectKeycode(action: KeyAction, keycode: number, metaState: number): void
   injectScroll(x: number, y: number, dx: number, dy: number, width: number, height: number): void
   injectText(text: string): void
@@ -37,6 +37,7 @@ export interface ScrcpyControllerInterface {
   backOrScreenOn(): void
   resetVideo(): void
   setClipboard(text: string, paste: boolean): void
+  rotateDevice(): void
 }
 
 export interface ScrcpyServiceInterface {

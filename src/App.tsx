@@ -221,6 +221,33 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
     canvasRef.current?.requestFullscreen?.().catch(() => {})
   }
 
+  // 取第一台支持 getAdb 的已连接设备创建文件服务
+  const fileService = useMemo(() => {
+    for (const entry of devices.values()) {
+      const adb = entry.connection.getAdb?.()
+      if (adb) return createFileService(adb as Parameters<typeof createFileService>[0])
+    }
+    return null
+  }, [devices])
+
+  // 拖拽文件到画面：.apk 安装，其余推送到 Download
+  async function handleDropFiles(files: File[]) {
+    if (!fileService) return
+    for (const file of files) {
+      try {
+        if (file.name.toLowerCase().endsWith('.apk')) {
+          const result = await fileService.install(file)
+          console.info('[拖拽安装]', file.name, result)
+        } else {
+          await fileService.push(`/sdcard/Download/WebScrcpy/${file.name}`, file)
+          console.info('[拖拽上传]', file.name)
+        }
+      } catch (e) {
+        console.error('[拖拽处理失败]', file.name, e)
+      }
+    }
+  }
+
   // 拉取设备剪贴板：触发设备上报，onDeviceClipboard 回调会写入浏览器
   // scrcpy 没有"主动拉取"消息，设备剪贴板变化时自动经 clipboard 流上报。
   // 这里通过 Ctrl+C（已注入到设备）促使设备复制当前选中内容。
@@ -259,6 +286,7 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
   const KEY_POWER = 26
   const KEY_VOLUME_UP = 24
   const KEY_VOLUME_DOWN = 25
+  const KEY_MENU = 82
 
   const toolbar = (
     <MirrorToolbar
@@ -270,6 +298,8 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
       onAppSwitch={() => sessionRef.current?.pressKey(KEY_APP_SWITCH)}
       onHome={() => sessionRef.current?.pressKey(KEY_HOME)}
       onBack={() => sessionRef.current?.pressKey(KEY_BACK)}
+      onMenu={() => sessionRef.current?.pressKey(KEY_MENU)}
+      onRotate={() => sessionRef.current?.rotateDevice()}
       onScreenshot={() => sessionRef.current?.captureScreenshot()}
       onPullClipboard={handlePullClipboard}
       onPushClipboard={handlePushClipboard}
@@ -336,21 +366,13 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
       scrcpyState={scrcpyState}
       error={mirrorError}
       onRetry={handleRetry}
+      onDropFiles={handleDropFiles}
       toolbar={toolbar}
       canvasRef={canvasRef}
     />
   ) : (
     <p className="center-placeholder">连接设备后自动开始投屏</p>
   )
-
-  // 取第一台支持 getAdb 的已连接设备创建文件服务
-  const fileService = useMemo(() => {
-    for (const entry of devices.values()) {
-      const adb = entry.connection.getAdb?.()
-      if (adb) return createFileService(adb as Parameters<typeof createFileService>[0])
-    }
-    return null
-  }, [devices])
 
   const right = (
     <Tabs

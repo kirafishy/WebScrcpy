@@ -6,8 +6,10 @@ import {
   ClipboardPaste,
   Home,
   LayoutGrid,
+  Menu,
   MonitorOff,
   Power,
+  RotateCw,
   Square,
   Sun,
   Volume1,
@@ -23,6 +25,8 @@ interface MirrorToolbarProps {
   onAppSwitch: () => void
   onHome: () => void
   onBack: () => void
+  onMenu: () => void
+  onRotate: () => void
   onScreenshot: () => void
   onPullClipboard?: () => void
   onPushClipboard?: () => void
@@ -39,6 +43,8 @@ export function MirrorToolbar({
   onAppSwitch,
   onHome,
   onBack,
+  onMenu,
+  onRotate,
   onScreenshot,
   onPullClipboard,
   onPushClipboard,
@@ -54,6 +60,8 @@ export function MirrorToolbar({
     { label: '切换应用', icon: LayoutGrid, onClick: onAppSwitch },
     { label: 'HOME', icon: Home, onClick: onHome },
     { label: '后退', icon: ArrowLeft, onClick: onBack },
+    { label: '菜单', icon: Menu, onClick: onMenu },
+    { label: '旋转屏幕', icon: RotateCw, onClick: onRotate },
     { label: '截图', icon: Camera, onClick: onScreenshot },
     ...(onPullClipboard ? [{ label: '拉取设备剪贴板', icon: ClipboardCopy, onClick: onPullClipboard }] : []),
     ...(onPushClipboard ? [{ label: '推送本机剪贴板', icon: ClipboardPaste, onClick: onPushClipboard }] : []),

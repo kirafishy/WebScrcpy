@@ -12,6 +12,8 @@ function renderToolbar(overrides = {}) {
     onAppSwitch: vi.fn(),
     onHome: vi.fn(),
     onBack: vi.fn(),
+    onMenu: vi.fn(),
+    onRotate: vi.fn(),
     onScreenshot: vi.fn(),
     ...overrides,
   }
@@ -29,6 +31,8 @@ describe('MirrorToolbar', () => {
     ['切换应用', 'onAppSwitch'],
     ['HOME', 'onHome'],
     ['后退', 'onBack'],
+    ['菜单', 'onMenu'],
+    ['旋转屏幕', 'onRotate'],
     ['截图', 'onScreenshot'],
   ]
 
@@ -40,8 +44,8 @@ describe('MirrorToolbar', () => {
     expect((handlers as Record<string, ReturnType<typeof vi.fn>>)[handlerKey as string]).toHaveBeenCalledOnce()
   })
 
-  it('渲染全部 9 个按钮', () => {
+  it('渲染全部 11 个按钮', () => {
     renderToolbar()
-    expect(screen.getAllByRole('button')).toHaveLength(9)
+    expect(screen.getAllByRole('button')).toHaveLength(11)
   })
 })

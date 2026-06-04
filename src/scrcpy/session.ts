@@ -97,6 +97,11 @@ export class ScrcpySession {
     controller.resetVideo()
   }
 
+  /** 旋转设备屏幕 */
+  rotateDevice(): void {
+    this._service.getController()?.rotateDevice()
+  }
+
   /** 截取当前投屏画面为 PNG 并下载 */
   captureScreenshot(): void {
     const canvas = this._canvas

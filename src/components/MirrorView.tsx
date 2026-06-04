@@ -1,11 +1,13 @@
-import type { ReactNode, RefObject } from 'react'
+import { useState, type DragEvent, type ReactNode, type RefObject } from 'react'
 import type { ScrcpyState } from '../scrcpy/types'
 
 interface MirrorViewProps {
   scrcpyState: ScrcpyState
   error?: string | null
   onRetry?: () => void
+  onDropFiles?: (files: File[]) => void
   toolbar?: ReactNode
+  overlay?: ReactNode
   canvasRef: RefObject<HTMLCanvasElement | null>
 }
 
@@ -19,9 +21,37 @@ const stateLabels: Partial<Record<ScrcpyState, string>> = {
 
 const LOADING_STATES: ScrcpyState[] = ['pushing', 'starting']
 
-export function MirrorView({ scrcpyState, error, onRetry, toolbar, canvasRef }: MirrorViewProps) {
+export function MirrorView({
+  scrcpyState,
+  error,
+  onRetry,
+  onDropFiles,
+  toolbar,
+  overlay,
+  canvasRef,
+}: MirrorViewProps) {
   const label = stateLabels[scrcpyState]
   const isLoading = LOADING_STATES.includes(scrcpyState)
+  const [dragActive, setDragActive] = useState(false)
+
+  function handleDragOver(e: DragEvent) {
+    if (!onDropFiles) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'copy'
+    setDragActive(true)
+  }
+
+  function handleDragLeave() {
+    setDragActive(false)
+  }
+
+  function handleDrop(e: DragEvent) {
+    if (!onDropFiles) return
+    e.preventDefault()
+    setDragActive(false)
+    const files = Array.from(e.dataTransfer.files)
+    if (files.length) onDropFiles(files)
+  }
 
   return (
     <section className="mirror-view">
@@ -41,9 +71,18 @@ export function MirrorView({ scrcpyState, error, onRetry, toolbar, canvasRef }: 
           重试
         </button>
       )}
-      <div className="mirror-view-stage">
-        <canvas ref={canvasRef} tabIndex={0} className="mirror-view-canvas" />
+      <div
+        className={`mirror-view-stage${dragActive ? ' mirror-view-stage--drag' : ''}`}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+      >
+        <div className="mirror-view-canvas-wrap">
+          <canvas ref={canvasRef} tabIndex={0} className="mirror-view-canvas" />
+          {scrcpyState === 'streaming' && overlay}
+        </div>
         {scrcpyState === 'streaming' && toolbar}
+        {dragActive && <div className="mirror-view-drop-hint">松开上传到设备（APK 自动安装）</div>}
       </div>
     </section>
   )

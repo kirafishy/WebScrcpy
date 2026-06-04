@@ -12,6 +12,7 @@ function createMockController(): ScrcpyControllerInterface {
     backOrScreenOn: vi.fn(),
     resetVideo: vi.fn(),
     setClipboard: vi.fn(),
+    rotateDevice: vi.fn(),
   }
 }
 

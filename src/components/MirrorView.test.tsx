@@ -62,4 +62,16 @@ describe('MirrorView', () => {
     )
     expect(screen.getByText('工具栏')).toBeDefined()
   })
+
+  it('drop 文件触发 onDropFiles', () => {
+    const onDropFiles = vi.fn()
+    const canvasRef = createRef<HTMLCanvasElement>()
+    const { container } = render(
+      <MirrorView scrcpyState="streaming" onDropFiles={onDropFiles} canvasRef={canvasRef} />,
+    )
+    const stage = container.querySelector('.mirror-view-stage')!
+    const file = new File(['x'], 'a.apk')
+    fireEvent.drop(stage, { dataTransfer: { files: [file] } })
+    expect(onDropFiles).toHaveBeenCalledWith([file])
+  })
 })

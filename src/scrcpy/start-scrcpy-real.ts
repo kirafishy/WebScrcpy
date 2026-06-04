@@ -154,13 +154,13 @@ function createControllerAdapter(
   _initialHeight: number,
 ): ScrcpyControllerInterface {
   return {
-    injectTouch(action: TouchAction, x: number, y: number, width: number, height: number) {
+    injectTouch(action: TouchAction, x: number, y: number, width: number, height: number, pointerId?: bigint) {
       // scrcpy 协议：DOWN/MOVE 时 buttons 必须置 Primary，否则 Android 忽略该触控事件
       // （左键点击无效的根因）。UP 时 buttons 为 0。
       const pressed = action !== 'up'
       writer.injectTouch({
         action: touchActionToAndroid(action),
-        pointerId: BigInt(-1),
+        pointerId: pointerId ?? BigInt(-1),
         pointerX: Math.round(x),
         pointerY: Math.round(y),
         videoWidth: width,
@@ -204,6 +204,9 @@ function createControllerAdapter(
     },
     setClipboard(text: string, paste: boolean) {
       writer.setClipboard({ content: text, paste, sequence: BigInt(0) })
+    },
+    rotateDevice() {
+      writer.rotateDevice()
     },
   }
 }
