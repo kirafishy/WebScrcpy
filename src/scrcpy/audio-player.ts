@@ -17,6 +17,7 @@ const CHANNELS = 2
 export class WebCodecsAudioPlayer {
   private _ctx: AudioContext | null = null
   private _gain: GainNode | null = null
+  private _mediaDest: MediaStreamAudioDestinationNode | null = null
   private _decoder: AudioDecoder | null = null
   private _playing = false
   private _muted = false
@@ -33,6 +34,11 @@ export class WebCodecsAudioPlayer {
     this._gain = this._ctx.createGain()
     this._gain.gain.value = this._muted ? 0 : 1
     this._gain.connect(this._ctx.destination)
+    // 引出 MediaStream 供录屏混入音轨（录制始终为原始音频，不受静音影响）
+    if (typeof this._ctx.createMediaStreamDestination === 'function') {
+      this._mediaDest = this._ctx.createMediaStreamDestination()
+      this._gain.connect(this._mediaDest)
+    }
 
     this._decoder = new AudioDecoder({
       output: (data) => this.renderAudio(data),
@@ -57,9 +63,15 @@ export class WebCodecsAudioPlayer {
       this._ctx = null
     }
     this._gain = null
+    this._mediaDest = null
     this._playing = false
     this._hasConfiguration = false
     this._nextStartTime = 0
+  }
+
+  /** 返回音频 MediaStream（供录屏混入音轨），不可用时返回 null */
+  getMediaStream(): MediaStream | null {
+    return this._mediaDest?.stream ?? null
   }
 
   isPlaying(): boolean {

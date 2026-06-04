@@ -40,6 +40,7 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
   const [scrcpyState, setScrcpyState] = useState<ScrcpyState>('idle')
   const [mirrorError, setMirrorError] = useState<string | null>(null)
   const [muted, setMuted] = useState(true)
+  const [recording, setRecording] = useState(false)
   const [rightTab, setRightTab] = useState('files')
   const [deviceOptions, setDeviceOptions] = useState<Map<string, Required<ScrcpyStartOptions>>>(new Map())
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -197,6 +198,7 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
     setMirrorSerial(null)
     setScrcpyState('idle')
     setMirrorError(null)
+    setRecording(false)
   }
 
   function handleToggleMute() {
@@ -224,6 +226,18 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
     }
   }
 
+  function handleToggleRecord() {
+    const session = sessionRef.current
+    if (!session) return
+    if (recording) {
+      session.stopRecording().catch((e) => console.warn('[停止录屏失败]', e))
+      setRecording(false)
+    } else {
+      session.startRecording()
+      setRecording(session.isRecording())
+    }
+  }
+
   // Android keycode 常量
   const KEY_HOME = 3
   const KEY_BACK = 4
@@ -245,6 +259,8 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
       onScreenshot={() => sessionRef.current?.captureScreenshot()}
       onPullClipboard={handlePullClipboard}
       onPushClipboard={handlePushClipboard}
+      recording={recording}
+      onToggleRecord={handleToggleRecord}
     />
   )
 

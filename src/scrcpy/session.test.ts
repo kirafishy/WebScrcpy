@@ -174,5 +174,14 @@ describe('ScrcpySession', () => {
       await session.start(document.createElement('canvas'))
       expect(() => session.captureScreenshot()).not.toThrow()
     })
+
+    it('录屏：无 MediaRecorder 环境 start/stop 不抛错且 isRecording 为 false', async () => {
+      const { mockFetchBinary, mockStartScrcpy } = createMockDeps()
+      const session = new ScrcpySession({} as any, mockFetchBinary, mockStartScrcpy)
+      await session.start(document.createElement('canvas'))
+      expect(() => session.startRecording()).not.toThrow()
+      expect(session.isRecording()).toBe(false)
+      await expect(session.stopRecording()).resolves.toBeUndefined()
+    })
   })
 })

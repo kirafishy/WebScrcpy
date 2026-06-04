@@ -1,12 +1,14 @@
 import {
   ArrowLeft,
   Camera,
+  Circle,
   ClipboardCopy,
   ClipboardPaste,
   Home,
   LayoutGrid,
   MonitorOff,
   Power,
+  Square,
   Sun,
   Volume1,
   Volume2,
@@ -24,6 +26,8 @@ interface MirrorToolbarProps {
   onScreenshot: () => void
   onPullClipboard?: () => void
   onPushClipboard?: () => void
+  recording?: boolean
+  onToggleRecord?: () => void
 }
 
 export function MirrorToolbar({
@@ -38,6 +42,8 @@ export function MirrorToolbar({
   onScreenshot,
   onPullClipboard,
   onPushClipboard,
+  recording,
+  onToggleRecord,
 }: MirrorToolbarProps) {
   const items = [
     { label: '打开屏幕', icon: Sun, onClick: onOpenScreen },
@@ -51,6 +57,9 @@ export function MirrorToolbar({
     { label: '截图', icon: Camera, onClick: onScreenshot },
     ...(onPullClipboard ? [{ label: '拉取设备剪贴板', icon: ClipboardCopy, onClick: onPullClipboard }] : []),
     ...(onPushClipboard ? [{ label: '推送本机剪贴板', icon: ClipboardPaste, onClick: onPushClipboard }] : []),
+    ...(onToggleRecord
+      ? [{ label: recording ? '停止录屏' : '开始录屏', icon: recording ? Square : Circle, onClick: onToggleRecord }]
+      : []),
   ]
 
   return (

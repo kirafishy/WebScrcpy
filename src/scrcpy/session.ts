@@ -4,6 +4,7 @@ import type { ScrcpyClientResult } from './adb-scrcpy-service'
 import { ControlBridge } from './control-bridge'
 import { WebCodecsVideoRenderer } from './video-renderer'
 import { WebCodecsAudioPlayer } from './audio-player'
+import { ScreenRecorder } from './recorder'
 import { startScrcpyReal } from './start-scrcpy-real'
 import type { ScrcpyStartOptions, ScrcpyState } from './types'
 
@@ -14,6 +15,7 @@ export class ScrcpySession {
   private _service: AdbScrcpyService
   private _renderer = new WebCodecsVideoRenderer()
   private _audioPlayer = new WebCodecsAudioPlayer()
+  private _recorder = new ScreenRecorder()
   private _bridge: ControlBridge | null = null
   private _canvas: HTMLCanvasElement | null = null
   private _stateCallbacks: Array<(state: ScrcpyState) => void> = []
@@ -54,6 +56,7 @@ export class ScrcpySession {
       this._bridge = null
     }
     this._audioPlayer.stop()
+    this._recorder.stop().catch(() => {})
     this._renderer.detach()
     this._canvas = null
     await this._service.stop()
@@ -176,6 +179,29 @@ export class ScrcpySession {
   setClipboardShortcuts(onCopy: () => void, onPaste: () => void): void {
     this._copyShortcutCb = onCopy
     this._pasteShortcutCb = onPaste
+  }
+
+  /** 开始录屏（画面 + 音频） */
+  startRecording(): void {
+    if (!this._canvas) return
+    const audioStream = this._audioPlayer.getMediaStream() ?? undefined
+    this._recorder.start(this._canvas, audioStream)
+  }
+
+  /** 停止录屏并下载 webm */
+  async stopRecording(): Promise<void> {
+    const blob = await this._recorder.stop()
+    if (!blob) return
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `webscrcpy-${Date.now()}.webm`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  isRecording(): boolean {
+    return this._recorder.isRecording()
   }
 
   private attachControlBridge(canvas: HTMLCanvasElement): void {
