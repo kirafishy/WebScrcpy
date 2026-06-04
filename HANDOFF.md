@@ -2,7 +2,8 @@
 
 ## 当前状态
 
-Scrcpy 全链路投屏核心实现完成。87 个测试通过，build 成功。
+Scrcpy 全链路投屏**已在真机验证成功**（OnePlus PKX110 / Android 16，
+Chrome + USB）。画面正常显示。87 个测试通过，build 成功。
 
 ## 已完成
 
@@ -10,6 +11,8 @@ Scrcpy 全链路投屏核心实现完成。87 个测试通过，build 成功。
 - WebUSB/WebADB 设备连接（传输层 + 状态管理 + UI）
 - Scrcpy 投屏全链路：推送 server.jar → 启动 → 视频流 WebCodecs 解码 → Canvas 渲染 → 鼠标/键盘/滚轮控制转发
 - App 集成：设备连接 → 开始投屏 → MirrorView → 停止
+- scrcpy server 下载脚本（npm run fetch-server）
+- 真机端到端验证通过
 
 ## 文件结构
 
@@ -19,28 +22,47 @@ src/scrcpy/
 ├── server-binary.ts            # Server jar 加载
 ├── adb-scrcpy-service.ts       # 核心服务（状态机）
 ├── start-scrcpy-real.ts        # @yume-chan/adb-scrcpy 真实实现
-├── video-renderer.ts           # WebCodecs + Canvas 渲染
+├── video-renderer.ts           # 官方 WebCodecs 解码器封装（Web Worker）
 ├── input-mapper.ts             # 坐标转换 + 按键映射
 ├── keycode-map.ts              # DOM code → Android keycode
 ├── control-bridge.ts           # DOM 事件 → ScrcpyController
 └── session.ts                  # 组合编排类
 
+scripts/
+└── fetch-server.ts             # 下载 scrcpy-server 到 public/
+
 src/components/
-├── MirrorView.tsx              # 投屏 canvas 组件
+├── MirrorView.tsx              # 投屏 canvas 组件（含错误展示）
 ├── DeviceCard.tsx              # 设备卡片（含"开始投屏"按钮）
 └── DevicePicker.tsx            # 连接按钮
 ```
 
-## 下一步
+## ⚠️ 关键约束：scrcpy 版本被 Tango 客户端锁定
 
-1. **获取真实 scrcpy-server.jar** — 放入 `public/scrcpy-server.jar`，完成端到端验证
-2. **真实设备测试** — Chrome + USB + Android 设备完整流程验证
-3. **UI 打磨** — MirrorView 全屏支持、loading 动画、错误重试
-4. **音频支持** — 启用 scrcpy audio stream + WebCodecs audio decoder
+- **客户端协议上限 = 3.3**。`@yume-chan/scrcpy` 内置 options 类最高到
+  `AdbScrcpyOptions3_3`，server 与客户端协议必须精确匹配。
+- 当前使用 **scrcpy server v3.3.3**（首个修复 Android 16
+  `SurfaceControl.createDisplay` 崩溃的 3.3.x 版本）。
+- `start-scrcpy-real.ts` 显式传 `version: "3.3.3"`（默认 "3.3" 不够精确，
+  会被 server 版本校验拒绝）。fetch-server 脚本 SERVER_VERSION 同步为 3.3.3。
+- **scrcpy 官方已发布到 4.0（2026-05）**，但 4.0 是新协议，Tango 暂不支持。
+  待 `@yume-chan/scrcpy` 出 `AdbScrcpyOptions4_x` 后才能升级。
+
+## 下一步候选
+
+1. **控制坐标映射验证** — 真机点击/滑动精度（3.x metadata 不返回尺寸，
+   分辨率由解码器 sizeChanged 异步填充，control-bridge 当前用默认 1080x1920
+   兜底，需用解码后真实尺寸更新）
+2. **UI 打磨** — MirrorView 全屏、loading 动画、错误重试按钮
+3. **音频支持** — 启用 scrcpy audio stream + WebCodecs audio decoder
+4. **H.265 / 编码器选择** — 当前固定 H.264，OnePlus 用 c2.qti.avc.encoder
 5. **多设备管理** — GroupController 广播控制
 
 ## 死路 / 注意事项
 
 - jsdom 无 VideoDecoder/Canvas，视频渲染测试只能验证状态管理逻辑
-- `public/scrcpy-server.jar` 需要从 scrcpy release 手动下载（v2.x 对应 AdbScrcpyOptions2_1）
+- 视频渲染必须用官方 @yume-chan/scrcpy-decoder-webcodecs，
+  不要手写 EncodedVideoChunk（scrcpy 输出 Annex-B，与 avcC description 冲突）
+- 必须消费 client.output（server 日志流），否则背压会阻塞 ADB 连接（Socket closed）
+- `public/scrcpy-server.jar` 为 GPLv3 二进制，gitignore 不入库，用 npm run fetch-server 下载
 - Git remote 未配置，推送用 `git push https://github.com/kirafishy/WebScrcpy.git main`

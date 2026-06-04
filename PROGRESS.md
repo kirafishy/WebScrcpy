@@ -79,3 +79,31 @@
 - ControlBridge 纯 DOM 事件绑定：attach/detach 模式，detach 时完全移除事件监听
 - Session 组合模式：ScrcpySession 编排 service + renderer + bridge，单一入口管理完整生命周期
 - 视频流使用 AsyncIterable：createVideoIterable 适配 ReadableStream 到 for-await-of 消费模式
+
+## 2026-06-04: 真机投屏调试与 Android 16 兼容
+
+真机（OnePlus PKX110 / Android 16）端到端调试，投屏成功。逐层定位并修复三个根因：
+
+1. **协议版本不匹配** — 客户端 AdbScrcpyOptions2_1（版本 "2.1"）与下载的
+   server v2.3 不符，server 启动时版本校验失败立即退出。
+2. **手写解码格式冲突** — scrcpy 输出 Annex-B H.264 码流，手写代码却给
+   VideoDecoder 配了 avcC description，格式互斥导致解码全失败黑屏。
+   改用官方 @yume-chan/scrcpy-decoder-webcodecs（WebCodecsVideoDecoder +
+   BitmapVideoFrameRenderer，Web Worker 解码）。
+3. **Android 16 API 移除** — scrcpy v2.3 用的 SurfaceControl.createDisplay
+   在 Android 16 被移除，server 崩溃。升级 server 到 v3.3.3（首个修复版本），
+   客户端改用 AdbScrcpyOptions3_3。
+
+诊断手段改进：移除 .catch(()=>{}) 静默吞错，改为打印 console + 界面展示；
+消费 client.output（server 日志流），这既是排查 server 崩溃的唯一途径，
+也避免未消费 stream 背压阻塞 ADB 连接（Socket closed）。
+
+### 架构决策
+
+- **scrcpy 版本锁定 3.3.3**：受 Tango 客户端约束，`@yume-chan/scrcpy` 内置
+  协议上限为 3.3（AdbScrcpyOptions3_3）。server 与客户端协议须精确匹配。
+  官方 scrcpy 已到 4.0（2026-05），但需等 Tango 支持新协议才能升级。
+- **不手写视频解码**：统一用官方解码器，正确处理 Annex-B 解析、codec 配置、
+  渲染与硬件加速，避免重复造轮子踩格式坑。
+- **错误必须可见**：投屏链路任何阶段失败都要暴露到 console 和界面，
+  server 日志流必须消费。
