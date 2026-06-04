@@ -6,26 +6,48 @@
 
 WebScrcpy 是一个 Browser-first 的 Android 投屏控制项目设计。它计划使用 WebUSB/WebADB 连接 Android 设备，通过 ScrcpyServer 获取实时音视频流，并在浏览器中完成投屏、控制、文件传输、APK 安装、截图、录屏、剪贴板同步、按键映射、多设备和群控。
 
-当前仓库处于设计文档阶段，核心架构和需求已整理在 `docs/` 目录中。
+核心架构和需求已整理在 `docs/` 目录中。当前处于工程骨架阶段，前端应用壳和 Companion Service 健康检查已可运行。
 
 ## 怎么跑
-
-当前还没有可运行程序。
 
 先 clone 仓库：
 
 ```bash
-git clone <仓库地址>
+git clone https://github.com/kirafishy/WebScrcpy.git
 cd WebScrcpy
 ```
 
-查看设计文档：
+安装依赖：
 
 ```bash
-ls docs
+npm install
 ```
 
-后续实现完成后，会补充前端和 Companion Service 的安装、配置和运行命令。
+启动前端：
+
+```bash
+npm run dev
+```
+
+启动 Companion Service：
+
+```bash
+npm run companion:dev
+```
+
+运行测试：
+
+```bash
+npm test
+```
+
+构建：
+
+```bash
+npm run build
+```
+
+当前阶段可以打开 Vite 输出的本地地址，查看项目状态页，并使用"检查 Companion"按钮探测本机 `http://127.0.0.1:8081/healthz`。
 
 ## 用了什么
 

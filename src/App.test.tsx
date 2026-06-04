@@ -14,7 +14,7 @@ describe('App', () => {
 
   it('点击后显示 Companion 在线状态', async () => {
     const user = userEvent.setup()
-    render(<App checkHealth={vi.fn(async () => ({ status: 'online' }))} />)
+    render(<App checkHealth={vi.fn(async () => ({ status: 'online' as const }))} />)
 
     await user.click(screen.getByRole('button', { name: '检查 Companion' }))
 
