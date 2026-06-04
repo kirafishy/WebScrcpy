@@ -33,6 +33,9 @@ export interface ScrcpyControllerInterface {
   injectKeycode(action: KeyAction, keycode: number, metaState: number): void
   injectScroll(x: number, y: number, dx: number, dy: number, width: number, height: number): void
   injectText(text: string): void
+  setScreenPower(on: boolean): void
+  backOrScreenOn(): void
+  resetVideo(): void
 }
 
 export interface ScrcpyServiceInterface {

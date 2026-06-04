@@ -140,3 +140,26 @@
 - **音频自研解码器**：官方 @yume-chan/scrcpy-decoder-webcodecs 无音频解码器，
   用 WebCodecs AudioDecoder + Web Audio API 自研。Opus 48kHz/2ch（scrcpy 固定约定）。
 - **默认静音**：浏览器自动播放策略要求 user-gesture，取消静音时 AudioContext.resume。
+
+## 2026-06-04: 侧边工具栏 + 锁屏黑屏修复
+
+### 锁屏黑屏修复
+真机从锁屏状态投屏一直黑屏（能点击但无画面）。根因：视频缺关键帧——
+锁屏时编码器不产关键帧，解锁后 server 不补发，解码器拿不到首个 I 帧。
+- 扩展控制器：setScreenPower / backOrScreenOn / resetVideo
+- 「打开屏幕」按钮 = backOrScreenOn 唤醒 + resetVideo 请求关键帧（双管齐下）
+- 启动选项加 powerOn: true
+
+### 侧边工具栏（MirrorToolbar）
+投屏右侧竖向 9 键：打开屏幕、关闭屏幕、电源、音量±、切换应用、HOME、后退、截图。
+- session 新增 pressKey/setScreenPower/wakeAndResetVideo/captureScreenshot
+- 截图走前端 canvas.toBlob 下载 PNG（无需 server 配合）
+- 硬件键经 injectKeycode down+up（Home=3/Back=4/AppSwitch=187/Power=26/Vol=24,25）
+
+### 同期修复（前次遗留）
+- 左键点击无效：injectTouch 的 buttons 字段须置 AndroidMotionEventButton.Primary
+  （DOWN/MOVE），否则 Android 忽略触控事件
+- 断开后卡"连接中"：handleDisconnect 须调 connection.disconnect() 释放 WebUSB
+- 触控坐标用解码器真实分辨率（sizeChanged）替代兜底 1080x1920
+
+145 tests pass, build success。

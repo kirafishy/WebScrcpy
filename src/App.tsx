@@ -7,6 +7,7 @@ import { checkCompanionHealth, type CompanionHealthStatus } from './app/companio
 import { DeviceCard } from './components/DeviceCard'
 import { DevicePicker } from './components/DevicePicker'
 import { MirrorOptions } from './components/MirrorOptions'
+import { MirrorToolbar } from './components/MirrorToolbar'
 import { MirrorView } from './components/MirrorView'
 import { ScrcpySession } from './scrcpy/session'
 import { SCRCPY_DEFAULT_OPTIONS, type ScrcpyStartOptions, type ScrcpyState } from './scrcpy/types'
@@ -189,6 +190,28 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
     sessionRef.current?.setMuted(next)
   }
 
+  // Android keycode 常量
+  const KEY_HOME = 3
+  const KEY_BACK = 4
+  const KEY_APP_SWITCH = 187
+  const KEY_POWER = 26
+  const KEY_VOLUME_UP = 24
+  const KEY_VOLUME_DOWN = 25
+
+  const toolbar = (
+    <MirrorToolbar
+      onOpenScreen={() => sessionRef.current?.wakeAndResetVideo()}
+      onCloseScreen={() => sessionRef.current?.setScreenPower(false)}
+      onPower={() => sessionRef.current?.pressKey(KEY_POWER)}
+      onVolumeUp={() => sessionRef.current?.pressKey(KEY_VOLUME_UP)}
+      onVolumeDown={() => sessionRef.current?.pressKey(KEY_VOLUME_DOWN)}
+      onAppSwitch={() => sessionRef.current?.pressKey(KEY_APP_SWITCH)}
+      onHome={() => sessionRef.current?.pressKey(KEY_HOME)}
+      onBack={() => sessionRef.current?.pressKey(KEY_BACK)}
+      onScreenshot={() => sessionRef.current?.captureScreenshot()}
+    />
+  )
+
   if (mirrorSerial) {
     return (
       <main className="app-shell">
@@ -199,6 +222,7 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
           onStop={handleStopMirror}
           onRetry={handleRetry}
           onToggleMute={handleToggleMute}
+          toolbar={toolbar}
           canvasRef={canvasRef}
         />
       </main>

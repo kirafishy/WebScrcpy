@@ -1,0 +1,64 @@
+import {
+  ArrowLeft,
+  Camera,
+  Home,
+  LayoutGrid,
+  MonitorOff,
+  Power,
+  Sun,
+  Volume1,
+  Volume2,
+} from 'lucide-react'
+
+interface MirrorToolbarProps {
+  onOpenScreen: () => void
+  onCloseScreen: () => void
+  onPower: () => void
+  onVolumeUp: () => void
+  onVolumeDown: () => void
+  onAppSwitch: () => void
+  onHome: () => void
+  onBack: () => void
+  onScreenshot: () => void
+}
+
+export function MirrorToolbar({
+  onOpenScreen,
+  onCloseScreen,
+  onPower,
+  onVolumeUp,
+  onVolumeDown,
+  onAppSwitch,
+  onHome,
+  onBack,
+  onScreenshot,
+}: MirrorToolbarProps) {
+  const items = [
+    { label: '打开屏幕', icon: Sun, onClick: onOpenScreen },
+    { label: '关闭屏幕', icon: MonitorOff, onClick: onCloseScreen },
+    { label: '电源键', icon: Power, onClick: onPower },
+    { label: '音量+', icon: Volume2, onClick: onVolumeUp },
+    { label: '音量-', icon: Volume1, onClick: onVolumeDown },
+    { label: '切换应用', icon: LayoutGrid, onClick: onAppSwitch },
+    { label: 'HOME', icon: Home, onClick: onHome },
+    { label: '后退', icon: ArrowLeft, onClick: onBack },
+    { label: '截图', icon: Camera, onClick: onScreenshot },
+  ]
+
+  return (
+    <div className="mirror-toolbar" role="toolbar" aria-label="设备控制">
+      {items.map(({ label, icon: Icon, onClick }) => (
+        <button
+          key={label}
+          type="button"
+          className="mirror-toolbar-btn"
+          aria-label={label}
+          title={label}
+          onClick={onClick}
+        >
+          <Icon size={20} aria-hidden="true" />
+        </button>
+      ))}
+    </div>
+  )
+}

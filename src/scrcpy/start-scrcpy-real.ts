@@ -1,7 +1,7 @@
 import type { Adb } from '@yume-chan/adb'
 import { AdbScrcpyClient, AdbScrcpyOptions3_3 } from '@yume-chan/adb-scrcpy'
 import type { ScrcpyMediaStreamPacket } from '@yume-chan/scrcpy'
-import { AndroidKeyEventAction, AndroidMotionEventAction, AndroidMotionEventButton } from '@yume-chan/scrcpy'
+import { AndroidKeyEventAction, AndroidMotionEventAction, AndroidMotionEventButton, AndroidScreenPowerMode } from '@yume-chan/scrcpy'
 import type { ScrcpyClientResult } from './adb-scrcpy-service'
 import type { KeyAction, ScrcpyControllerInterface, ScrcpyStartOptions, ScrcpyVideoPacket, TouchAction } from './types'
 
@@ -31,6 +31,7 @@ export async function startScrcpyReal(
       sendDeviceMeta: true,
       sendDummyByte: true,
       sendCodecMeta: true,
+      powerOn: true,
     },
     { version: '3.3.3' },
   )
@@ -167,6 +168,16 @@ function createControllerAdapter(
     },
     injectText(text: string) {
       writer.injectText(text)
+    },
+    setScreenPower(on: boolean) {
+      writer.setScreenPowerMode(on ? AndroidScreenPowerMode.Normal : AndroidScreenPowerMode.Off)
+    },
+    backOrScreenOn() {
+      writer.backOrScreenOn(AndroidKeyEventAction.Down)
+      writer.backOrScreenOn(AndroidKeyEventAction.Up)
+    },
+    resetVideo() {
+      writer.resetVideo()
     },
   }
 }

@@ -14,6 +14,9 @@ describe('AdbScrcpyService', () => {
       injectKeycode: vi.fn(),
       injectScroll: vi.fn(),
       injectText: vi.fn(),
+      setScreenPower: vi.fn(),
+      backOrScreenOn: vi.fn(),
+      resetVideo: vi.fn(),
     }
     const mockStartScrcpy = vi.fn(async () => ({
       videoStream: mockVideoStream,
@@ -34,7 +37,7 @@ describe('AdbScrcpyService', () => {
     const states: string[] = []
     const mockStartScrcpy = vi.fn(async () => ({
       videoStream: (async function* () {})(),
-      controller: { injectTouch: vi.fn(), injectKeycode: vi.fn(), injectScroll: vi.fn(), injectText: vi.fn() },
+      controller: { injectTouch: vi.fn(), injectKeycode: vi.fn(), injectScroll: vi.fn(), injectText: vi.fn(), setScreenPower: vi.fn(), backOrScreenOn: vi.fn(), resetVideo: vi.fn() },
       close: vi.fn(),
     }))
     const mockFetchBinary = vi.fn(async () => new ReadableStream())
@@ -59,7 +62,7 @@ describe('AdbScrcpyService', () => {
     const mockClose = vi.fn(async () => {})
     const mockStartScrcpy = vi.fn(async () => ({
       videoStream: (async function* () {})(),
-      controller: { injectTouch: vi.fn(), injectKeycode: vi.fn(), injectScroll: vi.fn(), injectText: vi.fn() },
+      controller: { injectTouch: vi.fn(), injectKeycode: vi.fn(), injectScroll: vi.fn(), injectText: vi.fn(), setScreenPower: vi.fn(), backOrScreenOn: vi.fn(), resetVideo: vi.fn() },
       close: mockClose,
     }))
     const mockFetchBinary = vi.fn(async () => new ReadableStream())

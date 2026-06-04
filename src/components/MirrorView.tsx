@@ -1,4 +1,4 @@
-import type { RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import type { ScrcpyState } from '../scrcpy/types'
 
 interface MirrorViewProps {
@@ -8,6 +8,7 @@ interface MirrorViewProps {
   onStop: () => void
   onRetry?: () => void
   onToggleMute?: () => void
+  toolbar?: ReactNode
   canvasRef: RefObject<HTMLCanvasElement | null>
 }
 
@@ -28,6 +29,7 @@ export function MirrorView({
   onStop,
   onRetry,
   onToggleMute,
+  toolbar,
   canvasRef,
 }: MirrorViewProps) {
   const label = stateLabels[scrcpyState]
@@ -50,7 +52,10 @@ export function MirrorView({
           {error}
         </pre>
       )}
-      <canvas ref={canvasRef} tabIndex={0} className="mirror-view-canvas" />
+      <div className="mirror-view-stage">
+        <canvas ref={canvasRef} tabIndex={0} className="mirror-view-canvas" />
+        {scrcpyState === 'streaming' && toolbar}
+      </div>
       <div className="mirror-view-actions">
         {scrcpyState === 'streaming' && (
           <button type="button" onClick={handleFullscreen} className="btn-fullscreen" aria-label="全屏">

@@ -217,3 +217,41 @@ button:disabled {
   padding: 8px 20px;
   cursor: pointer;
 }
+
+/* 投屏侧边工具栏 */
+.mirror-view-stage {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.mirror-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  background: #1e293b;
+  border-radius: 10px;
+}
+
+.mirror-toolbar-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 8px;
+  background: #334155;
+  color: #e2e8f0;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.mirror-toolbar-btn:hover {
+  background: #475569;
+}
+
+.mirror-toolbar-btn:active {
+  background: #64748b;
+}

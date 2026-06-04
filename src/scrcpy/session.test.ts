@@ -8,6 +8,9 @@ function createMockDeps() {
     injectKeycode: vi.fn(),
     injectScroll: vi.fn(),
     injectText: vi.fn(),
+    setScreenPower: vi.fn(),
+    backOrScreenOn: vi.fn(),
+    resetVideo: vi.fn(),
   }
 
   const packets: ScrcpyVideoPacket[] = [
@@ -126,7 +129,7 @@ describe('ScrcpySession', () => {
           yield p
         }
       })(),
-      controller: { injectTouch: vi.fn(), injectKeycode: vi.fn(), injectScroll: vi.fn(), injectText: vi.fn() },
+      controller: { injectTouch: vi.fn(), injectKeycode: vi.fn(), injectScroll: vi.fn(), injectText: vi.fn(), setScreenPower: vi.fn(), backOrScreenOn: vi.fn(), resetVideo: vi.fn() },
       close: vi.fn(async () => {}),
     }))
     const session = new ScrcpySession({} as any, vi.fn(async () => new ReadableStream<Uint8Array>()), mockStartScrcpy)
@@ -135,5 +138,40 @@ describe('ScrcpySession', () => {
     await new Promise((r) => setTimeout(r, 10))
     // 音频流被消费（jsdom 无 AudioDecoder，player 降级但流仍被读取）
     expect(consumed.length).toBe(2)
+  })
+
+  describe('工具栏操作', () => {
+    it('pressKey 注入 down+up keycode', async () => {
+      const { mockController, mockFetchBinary, mockStartScrcpy } = createMockDeps()
+      const session = new ScrcpySession({} as any, mockFetchBinary, mockStartScrcpy)
+      await session.start(document.createElement('canvas'))
+      session.pressKey(3)
+      expect(mockController.injectKeycode).toHaveBeenCalledWith('down', 3, 0)
+      expect(mockController.injectKeycode).toHaveBeenCalledWith('up', 3, 0)
+    })
+
+    it('setScreenPower 转发到 controller', async () => {
+      const { mockController, mockFetchBinary, mockStartScrcpy } = createMockDeps()
+      const session = new ScrcpySession({} as any, mockFetchBinary, mockStartScrcpy)
+      await session.start(document.createElement('canvas'))
+      session.setScreenPower(false)
+      expect(mockController.setScreenPower).toHaveBeenCalledWith(false)
+    })
+
+    it('wakeAndResetVideo 调用 backOrScreenOn + resetVideo', async () => {
+      const { mockController, mockFetchBinary, mockStartScrcpy } = createMockDeps()
+      const session = new ScrcpySession({} as any, mockFetchBinary, mockStartScrcpy)
+      await session.start(document.createElement('canvas'))
+      session.wakeAndResetVideo()
+      expect(mockController.backOrScreenOn).toHaveBeenCalled()
+      expect(mockController.resetVideo).toHaveBeenCalled()
+    })
+
+    it('captureScreenshot 无 toBlob 时不抛错', async () => {
+      const { mockFetchBinary, mockStartScrcpy } = createMockDeps()
+      const session = new ScrcpySession({} as any, mockFetchBinary, mockStartScrcpy)
+      await session.start(document.createElement('canvas'))
+      expect(() => session.captureScreenshot()).not.toThrow()
+    })
   })
 })

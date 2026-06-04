@@ -8,6 +8,9 @@ function createMockController(): ScrcpyControllerInterface {
     injectKeycode: vi.fn(),
     injectScroll: vi.fn(),
     injectText: vi.fn(),
+    setScreenPower: vi.fn(),
+    backOrScreenOn: vi.fn(),
+    resetVideo: vi.fn(),
   }
 }
 

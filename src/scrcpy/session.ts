@@ -15,6 +15,7 @@ export class ScrcpySession {
   private _renderer = new WebCodecsVideoRenderer()
   private _audioPlayer = new WebCodecsAudioPlayer()
   private _bridge: ControlBridge | null = null
+  private _canvas: HTMLCanvasElement | null = null
   private _stateCallbacks: Array<(state: ScrcpyState) => void> = []
   private _consuming = false
 
@@ -30,6 +31,7 @@ export class ScrcpySession {
   }
 
   async start(canvas: HTMLCanvasElement, options?: ScrcpyStartOptions): Promise<void> {
+    this._canvas = canvas
     // 解码出真实分辨率后同步给 control bridge，保证触控坐标正确
     this._renderer.onResolutionChange((width, height) => {
       this._bridge?.setDeviceSize(width, height)
@@ -49,6 +51,7 @@ export class ScrcpySession {
     }
     this._audioPlayer.stop()
     this._renderer.detach()
+    this._canvas = null
     await this._service.stop()
   }
 
@@ -62,6 +65,44 @@ export class ScrcpySession {
 
   isControlBridgeAttached(): boolean {
     return this._bridge?.isAttached() ?? false
+  }
+
+  // ===== 工具栏操作 =====
+
+  /** 按一次硬件键（down + up），用于 Home/Back/AppSwitch/Power/Volume */
+  pressKey(keycode: number): void {
+    const controller = this._service.getController()
+    if (!controller) return
+    controller.injectKeycode('down', keycode, 0)
+    controller.injectKeycode('up', keycode, 0)
+  }
+
+  /** 打开/关闭屏幕（息屏省电，投屏继续） */
+  setScreenPower(on: boolean): void {
+    this._service.getController()?.setScreenPower(on)
+  }
+
+  /** 打开屏幕：唤醒 + 请求关键帧（修复锁屏黑屏） */
+  wakeAndResetVideo(): void {
+    const controller = this._service.getController()
+    if (!controller) return
+    controller.backOrScreenOn()
+    controller.resetVideo()
+  }
+
+  /** 截取当前投屏画面为 PNG 并下载 */
+  captureScreenshot(): void {
+    const canvas = this._canvas
+    if (!canvas || typeof canvas.toBlob !== 'function') return
+    canvas.toBlob((blob) => {
+      if (!blob) return
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `webscrcpy-${Date.now()}.png`
+      a.click()
+      URL.revokeObjectURL(url)
+    }, 'image/png')
   }
 
   isAudioPlaying(): boolean {
