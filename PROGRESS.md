@@ -51,3 +51,31 @@
 - 依赖注入实现可测试性：所有浏览器 API（WebUSB）通过接口抽象，业务逻辑层只依赖接口
 - Factory pattern 用于 Zustand store，便于测试注入 mock transport
 - usePageUnload 使用 EventTarget 接口而非 USB 全局类型，避免非浏览器环境类型缺失
+
+## 2026-06-04: Scrcpy 全链路投屏实现
+
+完成 Scrcpy 投屏核心链路（全部 TDD，10 个 Task）：
+
+- 安装 @yume-chan/scrcpy、@yume-chan/adb-scrcpy、@yume-chan/scrcpy-decoder-webcodecs 依赖
+- 定义 Scrcpy 服务接口和类型（ScrcpyState、ScrcpyServiceInterface、VideoRenderer 等）
+- 暴露 AdbConnection.getAdb() 供 scrcpy 层使用
+- 实现 fetchServerBinary() 从 public/ 加载 scrcpy-server.jar
+- 实现 AdbScrcpyService 核心：状态机 idle→pushing→starting→streaming，依赖注入 fetchBinary/startScrcpy
+- 实现 startScrcpyReal：真实 @yume-chan/adb-scrcpy 封装（pushServer + start + stream adapt + controller adapt）
+- 实现 WebCodecsVideoRenderer：VideoDecoder 配置 + Canvas 2D 渲染 + 分辨率自适应
+- 实现 input-mapper：鼠标坐标转换（canvas→device）+ DOM code→Android keycode 映射
+- 实现 keycode-map：完整 DOM KeyboardEvent.code → Android keycode 对照表
+- 实现 ControlBridge：DOM 事件（mouse/wheel/keyboard）→ ScrcpyController 注入
+- 实现 MirrorView React 组件：canvas + 状态 overlay + 停止按钮
+- 实现 ScrcpySession 组合类：编排 service + renderer + control bridge 完整生命周期
+- App.tsx 集成投屏流程：连接设备→开始投屏→MirrorView→停止回到设备列表
+- DeviceCard 添加"开始投屏"按钮
+- 全量验证通过（87 tests, 18 files, build success）
+
+### 架构决策
+
+- ScrcpyService 与 AdbConnection 分离：scrcpy 层作为独立 service 接收 Adb 实例，不扩展连接接口
+- 依赖注入保证可测试性：AdbScrcpyService 注入 fetchBinary 和 startScrcpy 函数
+- ControlBridge 纯 DOM 事件绑定：attach/detach 模式，detach 时完全移除事件监听
+- Session 组合模式：ScrcpySession 编排 service + renderer + bridge，单一入口管理完整生命周期
+- 视频流使用 AsyncIterable：createVideoIterable 适配 ReadableStream 到 for-await-of 消费模式
