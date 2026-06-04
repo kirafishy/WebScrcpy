@@ -195,3 +195,28 @@ QtScrcpy 全量蓝图推进，一次 UI 重构 + 四项功能，全部 TDD：
 - **文件 stream 兼容**：File.stream() 不可用时回退 arrayBuffer（测试环境）。
 - **录屏音频用原始流**：MediaStreamDestination 接在 gain 后，静音不影响录制内容。
 - **浏览器 API 守卫**：MediaRecorder/AudioDecoder/captureStream 全部 typeof 守卫降级，保证测试与不支持环境不崩。
+
+## 2026-06-04: 交互补齐 + 按键映射子系统
+
+### 模块一：交互补齐
+- injectTouch 加 pointerId（多指铺路）+ rotateDevice
+- 拖拽文件/APK 到画面：.apk 自动安装，其余推送 Download
+- 工具栏加菜单(82)/旋转屏幕按钮
+
+### 模块二：按键映射（点击 + 摇杆 + FPS）
+- keymap-engine 纯逻辑引擎：tap 固定坐标、joystick 方向合矢量、fps 相对位移
+- keymap-bridge：DOM→引擎→注入（× 分辨率 + pointerId），FPS 用 Pointer Lock
+- session getController/getResolution/setKeymapMode
+- KeymapEditor（增删/JSON 导入导出）+ KeymapOverlay（可拖动控件标记）
+- config-store DB v2 加 keymaps store，按 serial 持久化
+- ~ 切换映射运行模式
+
+187 tests pass, build success。
+
+### 架构决策
+- **多指通过 pointerId**：injectTouch 加可选 pointerId，每个映射控件分配独立 id，
+  实现游戏所需的多点同时触控。
+- **映射引擎纯逻辑**：不碰 DOM，TouchSink 注入下游，便于完整单测覆盖。
+- **映射模式 detach 常规鼠标**：setKeymapMode 切换 control-bridge 与 keymap-bridge，
+  避免事件冲突。FPS 视角用 Pointer Lock 捕获相对移动。
+- **坐标 0..1 相对值**：适配不同分辨率设备，注入时 × 实际宽高。
