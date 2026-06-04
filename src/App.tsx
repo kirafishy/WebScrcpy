@@ -10,11 +10,13 @@ import { MirrorOptions } from './components/MirrorOptions'
 import { MirrorView } from './components/MirrorView'
 import { ScrcpySession } from './scrcpy/session'
 import { SCRCPY_DEFAULT_OPTIONS, type ScrcpyStartOptions, type ScrcpyState } from './scrcpy/types'
+import { createConfigStore, type ConfigStore } from './storage/config-store'
 import './styles.css'
 
 type AppProps = {
   checkHealth?: typeof checkCompanionHealth
   deviceTransport?: AdbTransportService
+  configStore?: ConfigStore
 }
 
 interface DeviceEntry {
@@ -23,7 +25,7 @@ interface DeviceEntry {
   connection: AdbConnection
 }
 
-export function App({ checkHealth = checkCompanionHealth, deviceTransport }: AppProps) {
+export function App({ checkHealth = checkCompanionHealth, deviceTransport, configStore }: AppProps) {
   const [health, setHealth] = useState<CompanionHealthStatus | null>(null)
   const [checking, setChecking] = useState(false)
   const [devices, setDevices] = useState<Map<string, DeviceEntry>>(new Map())
@@ -36,6 +38,14 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport }: App
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const sessionRef = useRef<ScrcpySession | null>(null)
   const lastMirrorParams = useRef<{ serial: string; options: Required<ScrcpyStartOptions> } | null>(null)
+  // 惰性创建 ConfigStore（测试可注入 mock）
+  const configStoreRef = useRef<ConfigStore | null>(configStore ?? null)
+  function getConfigStore(): ConfigStore {
+    if (!configStoreRef.current) {
+      configStoreRef.current = createConfigStore()
+    }
+    return configStoreRef.current
+  }
 
   function getDeviceOptions(serial: string): Required<ScrcpyStartOptions> {
     return deviceOptions.get(serial) ?? SCRCPY_DEFAULT_OPTIONS
@@ -77,6 +87,13 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport }: App
           return next
         })
       })
+      // 回填上次保存的投屏参数（异步，失败不影响连接）
+      getConfigStore()
+        .getDeviceConfig(info.serial)
+        .then((saved) => {
+          if (saved) setOptionsFor(info.serial, saved.options)
+        })
+        .catch((error) => console.warn('[配置回填失败]', error))
     } catch (error) {
       setDeviceError(error as DeviceError)
     } finally {
@@ -112,7 +129,15 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport }: App
     setMirrorError(null)
 
     const session = new ScrcpySession(adb)
-    session.onStateChange(setScrcpyState)
+    session.onStateChange((s) => {
+      setScrcpyState(s)
+      // 投屏成功进入 streaming 时持久化本次参数
+      if (s === 'streaming') {
+        getConfigStore()
+          .saveDeviceConfig({ serial, options, updatedAt: Date.now() })
+          .catch((error) => console.warn('[配置保存失败]', error))
+      }
+    })
     sessionRef.current = session
 
     // 等 canvas ref 挂载后再 start
