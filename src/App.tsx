@@ -1,15 +1,28 @@
 import { Activity, MonitorSmartphone, Server } from 'lucide-react'
 import { useState } from 'react'
+import type { AdbTransportService } from './adb/transport'
+import type { ConnectionState, DeviceError, DeviceInfo } from './adb/types'
 import { checkCompanionHealth, type CompanionHealthStatus } from './app/companionHealth'
+import { DeviceCard } from './components/DeviceCard'
+import { DevicePicker } from './components/DevicePicker'
 import './styles.css'
 
 type AppProps = {
   checkHealth?: typeof checkCompanionHealth
+  deviceTransport?: AdbTransportService
 }
 
-export function App({ checkHealth = checkCompanionHealth }: AppProps) {
+interface DeviceEntry {
+  info: DeviceInfo
+  state: ConnectionState
+}
+
+export function App({ checkHealth = checkCompanionHealth, deviceTransport }: AppProps) {
   const [health, setHealth] = useState<CompanionHealthStatus | null>(null)
   const [checking, setChecking] = useState(false)
+  const [devices, setDevices] = useState<Map<string, DeviceEntry>>(new Map())
+  const [connecting, setConnecting] = useState(false)
+  const [deviceError, setDeviceError] = useState<DeviceError | null>(null)
 
   async function handleCheckCompanion() {
     setChecking(true)
@@ -18,6 +31,40 @@ export function App({ checkHealth = checkCompanionHealth }: AppProps) {
     } finally {
       setChecking(false)
     }
+  }
+
+  async function handleConnect() {
+    if (!deviceTransport) return
+    setConnecting(true)
+    setDeviceError(null)
+    try {
+      const connection = await deviceTransport.requestDevice()
+      const info = await connection.getDeviceInfo()
+      setDevices((prev) => {
+        const next = new Map(prev)
+        next.set(info.serial, { info, state: 'connected' })
+        return next
+      })
+      connection.onDisconnect(() => {
+        setDevices((prev) => {
+          const next = new Map(prev)
+          next.delete(info.serial)
+          return next
+        })
+      })
+    } catch (error) {
+      setDeviceError(error as DeviceError)
+    } finally {
+      setConnecting(false)
+    }
+  }
+
+  async function handleDisconnect(serial: string) {
+    setDevices((prev) => {
+      const next = new Map(prev)
+      next.delete(serial)
+      return next
+    })
   }
 
   return (
@@ -44,6 +91,21 @@ export function App({ checkHealth = checkCompanionHealth }: AppProps) {
             {checking ? '检查中' : '检查 Companion'}
           </button>
         </article>
+      </section>
+
+      <section className="device-section" aria-label="设备连接">
+        <h2>设备</h2>
+        <DevicePicker onConnect={handleConnect} connecting={connecting} error={deviceError} />
+        <div className="device-list">
+          {[...devices.entries()].map(([serial, entry]) => (
+            <DeviceCard
+              key={serial}
+              info={entry.info}
+              state={entry.state}
+              onDisconnect={() => handleDisconnect(serial)}
+            />
+          ))}
+        </div>
       </section>
     </main>
   )
