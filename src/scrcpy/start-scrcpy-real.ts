@@ -1,5 +1,5 @@
 import type { Adb } from '@yume-chan/adb'
-import { AdbScrcpyClient, AdbScrcpyOptions2_3 } from '@yume-chan/adb-scrcpy'
+import { AdbScrcpyClient, AdbScrcpyOptions3_3 } from '@yume-chan/adb-scrcpy'
 import type { ScrcpyMediaStreamPacket } from '@yume-chan/scrcpy'
 import { AndroidKeyEventAction, AndroidMotionEventAction } from '@yume-chan/scrcpy'
 import type { ScrcpyClientResult } from './adb-scrcpy-service'
@@ -14,21 +14,25 @@ export async function startScrcpyReal(
 ): Promise<ScrcpyClientResult> {
   await AdbScrcpyClient.pushServer(adb, binary as any, SCRCPY_SERVER_PATH)
 
-  // 客户端协议版本必须与 public/scrcpy-server.jar 二进制版本一致（v2.3），
-  // 否则 server 启动时校验版本号失败并立即退出
-  const scrcpyOptions = new AdbScrcpyOptions2_3({
-    video: true,
-    audio: false,
-    control: true,
-    maxSize: options.maxSize,
-    maxFps: options.maxFps,
-    videoBitRate: options.bitRate,
-    videoCodec: options.videoCodec,
-    tunnelForward: false,
-    sendDeviceMeta: true,
-    sendDummyByte: true,
-    sendCodecMeta: true,
-  })
+  // 客户端协议版本必须与 public/scrcpy-server.jar 二进制版本精确一致（v3.3.3）。
+  // scrcpy v3.3.3 修复了 Android 16 的 SurfaceControl.createDisplay 崩溃。
+  // version 默认是 "3.3"，必须显式传 "3.3.3" 与 server 完全匹配。
+  const scrcpyOptions = new AdbScrcpyOptions3_3(
+    {
+      video: true,
+      audio: false,
+      control: true,
+      maxSize: options.maxSize,
+      maxFps: options.maxFps,
+      videoBitRate: options.bitRate,
+      videoCodec: options.videoCodec,
+      tunnelForward: false,
+      sendDeviceMeta: true,
+      sendDummyByte: true,
+      sendCodecMeta: true,
+    },
+    { version: '3.3.3' },
+  )
 
   const client = await AdbScrcpyClient.start(adb, SCRCPY_SERVER_PATH, scrcpyOptions)
 
