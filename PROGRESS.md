@@ -29,3 +29,25 @@
 ### 架构决策
 
 - `tsconfig.node.json` 改用 `module: ESNext` + `moduleResolution: Bundler`，避免 NodeNext 要求 `.js` 扩展名与 Vitest 的 TypeScript 导入不兼容。
+
+## 2026-06-04: WebUSB/WebADB 设备连接
+
+完成设备连接基础架构（全部 TDD）：
+
+- 安装 @yume-chan/adb 生态依赖（adb、adb-daemon-webusb、adb-credential-web）
+- 定义 ADB 传输接口（AdbTransportService、AdbConnection）和类型（DeviceInfo、ConnectionState、DeviceError）
+- 实现 mapErrorToDeviceError 错误映射
+- 实现 DeviceSession 类：状态机管理单设备生命周期（connect/disconnect/外部断连）
+- 实现 Zustand 多设备状态管理（createDeviceStore factory pattern）
+- 实现 DevicePicker 组件（连接按钮 + loading + 错误展示）
+- 实现 DeviceCard 组件（设备信息 + 连接状态 + 断开按钮）
+- 实现 WebUSB 兼容性检查（checkWebUsbSupport）
+- 实现断连检测（registerDisconnectHandler）和页面卸载清理（cleanupAllSessions）
+- App.tsx 集成设备连接区域
+- 全量验证通过（36 tests, 11 files, build success）
+
+### 架构决策
+
+- 依赖注入实现可测试性：所有浏览器 API（WebUSB）通过接口抽象，业务逻辑层只依赖接口
+- Factory pattern 用于 Zustand store，便于测试注入 mock transport
+- usePageUnload 使用 EventTarget 接口而非 USB 全局类型，避免非浏览器环境类型缺失
