@@ -1,10 +1,14 @@
 import { Activity, MonitorSmartphone, Server } from 'lucide-react'
-import { useState } from 'react'
-import type { AdbTransportService } from './adb/transport'
+import { useRef, useState } from 'react'
+import type { Adb } from '@yume-chan/adb'
+import type { AdbConnection, AdbTransportService } from './adb/transport'
 import type { ConnectionState, DeviceError, DeviceInfo } from './adb/types'
 import { checkCompanionHealth, type CompanionHealthStatus } from './app/companionHealth'
 import { DeviceCard } from './components/DeviceCard'
 import { DevicePicker } from './components/DevicePicker'
+import { MirrorView } from './components/MirrorView'
+import { ScrcpySession } from './scrcpy/session'
+import type { ScrcpyState } from './scrcpy/types'
 import './styles.css'
 
 type AppProps = {
@@ -15,6 +19,7 @@ type AppProps = {
 interface DeviceEntry {
   info: DeviceInfo
   state: ConnectionState
+  connection: AdbConnection
 }
 
 export function App({ checkHealth = checkCompanionHealth, deviceTransport }: AppProps) {
@@ -23,6 +28,10 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport }: App
   const [devices, setDevices] = useState<Map<string, DeviceEntry>>(new Map())
   const [connecting, setConnecting] = useState(false)
   const [deviceError, setDeviceError] = useState<DeviceError | null>(null)
+  const [mirrorSerial, setMirrorSerial] = useState<string | null>(null)
+  const [scrcpyState, setScrcpyState] = useState<ScrcpyState>('idle')
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const sessionRef = useRef<ScrcpySession | null>(null)
 
   async function handleCheckCompanion() {
     setChecking(true)
@@ -42,7 +51,7 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport }: App
       const info = await connection.getDeviceInfo()
       setDevices((prev) => {
         const next = new Map(prev)
-        next.set(info.serial, { info, state: 'connected' })
+        next.set(info.serial, { info, state: 'connected', connection })
         return next
       })
       connection.onDisconnect(() => {
@@ -60,11 +69,52 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport }: App
   }
 
   async function handleDisconnect(serial: string) {
+    if (mirrorSerial === serial) {
+      await handleStopMirror()
+    }
     setDevices((prev) => {
       const next = new Map(prev)
       next.delete(serial)
       return next
     })
+  }
+
+  async function handleStartMirror(serial: string) {
+    const entry = devices.get(serial)
+    if (!entry) return
+    const adb = entry.connection.getAdb?.() as Adb | undefined
+    if (!adb) return
+
+    setMirrorSerial(serial)
+    setScrcpyState('idle')
+
+    const session = new ScrcpySession(adb)
+    session.onStateChange(setScrcpyState)
+    sessionRef.current = session
+
+    // 等 canvas ref 挂载后再 start
+    requestAnimationFrame(async () => {
+      if (canvasRef.current) {
+        await session.start(canvasRef.current).catch(() => {})
+      }
+    })
+  }
+
+  async function handleStopMirror() {
+    if (sessionRef.current) {
+      await sessionRef.current.stop()
+      sessionRef.current = null
+    }
+    setMirrorSerial(null)
+    setScrcpyState('idle')
+  }
+
+  if (mirrorSerial) {
+    return (
+      <main className="app-shell">
+        <MirrorView scrcpyState={scrcpyState} onStop={handleStopMirror} canvasRef={canvasRef} />
+      </main>
+    )
   }
 
   return (
@@ -103,6 +153,7 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport }: App
               info={entry.info}
               state={entry.state}
               onDisconnect={() => handleDisconnect(serial)}
+              onStartMirror={() => handleStartMirror(serial)}
             />
           ))}
         </div>

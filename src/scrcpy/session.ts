@@ -1,0 +1,84 @@
+import type { Adb } from '@yume-chan/adb'
+import { AdbScrcpyService } from './adb-scrcpy-service'
+import type { ScrcpyClientResult } from './adb-scrcpy-service'
+import { ControlBridge } from './control-bridge'
+import { WebCodecsVideoRenderer } from './video-renderer'
+import type { ScrcpyStartOptions, ScrcpyState } from './types'
+
+type FetchBinary = () => Promise<ReadableStream<Uint8Array>>
+type StartScrcpy = (adb: Adb, binary: ReadableStream<Uint8Array>, options: Required<ScrcpyStartOptions>) => Promise<ScrcpyClientResult>
+
+export class ScrcpySession {
+  private _service: AdbScrcpyService
+  private _renderer = new WebCodecsVideoRenderer()
+  private _bridge: ControlBridge | null = null
+  private _stateCallbacks: Array<(state: ScrcpyState) => void> = []
+  private _consuming = false
+
+  get state(): ScrcpyState {
+    return this._service.state
+  }
+
+  constructor(adb: Adb, fetchBinary?: FetchBinary, startScrcpy?: StartScrcpy) {
+    this._service = new AdbScrcpyService(adb, fetchBinary, startScrcpy)
+    this._service.onStateChange((s) => {
+      this._stateCallbacks.forEach((cb) => cb(s))
+    })
+  }
+
+  async start(canvas: HTMLCanvasElement, options?: ScrcpyStartOptions): Promise<void> {
+    this._renderer.attach(canvas)
+    await this._service.start(options)
+    this.consumeVideoStream()
+    this.attachControlBridge(canvas)
+  }
+
+  async stop(): Promise<void> {
+    this._consuming = false
+    if (this._bridge) {
+      this._bridge.detach()
+      this._bridge = null
+    }
+    this._renderer.detach()
+    await this._service.stop()
+  }
+
+  onStateChange(callback: (state: ScrcpyState) => void): void {
+    this._stateCallbacks.push(callback)
+  }
+
+  hasConfiguration(): boolean {
+    return this._renderer.hasConfiguration()
+  }
+
+  isControlBridgeAttached(): boolean {
+    return this._bridge?.isAttached() ?? false
+  }
+
+  private consumeVideoStream(): void {
+    const stream = this._service.getVideoStream()
+    if (!stream) return
+
+    this._consuming = true
+    const consume = async () => {
+      for await (const packet of stream) {
+        if (!this._consuming) break
+        this._renderer.feed(packet)
+      }
+    }
+    consume().catch(() => {})
+  }
+
+  private attachControlBridge(canvas: HTMLCanvasElement): void {
+    const controller = this._service.getController()
+    if (!controller) return
+
+    // 使用默认设备尺寸，后续视频帧会更新
+    const resolution = this._renderer.getResolution()
+    const width = resolution?.width ?? 1080
+    const height = resolution?.height ?? 1920
+
+    this._bridge = new ControlBridge(controller, width, height)
+    this._bridge.attach(canvas)
+  }
+}

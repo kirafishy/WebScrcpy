@@ -5,6 +5,7 @@ interface DeviceCardProps {
   info: DeviceInfo
   state: ConnectionState
   onDisconnect: () => void
+  onStartMirror?: () => void
 }
 
 const stateLabels: Record<ConnectionState, string> = {
@@ -14,7 +15,7 @@ const stateLabels: Record<ConnectionState, string> = {
   connected: '已连接',
 }
 
-export function DeviceCard({ info, state, onDisconnect }: DeviceCardProps) {
+export function DeviceCard({ info, state, onDisconnect, onStartMirror }: DeviceCardProps) {
   return (
     <article className="device-card">
       <div className="device-card-header">
@@ -25,9 +26,16 @@ export function DeviceCard({ info, state, onDisconnect }: DeviceCardProps) {
       <p>
         <span>{info.serial}</span> · <span>Android {info.androidVersion}</span>
       </p>
-      <button type="button" onClick={onDisconnect} className="btn-disconnect">
-        断开
-      </button>
+      <div className="device-card-actions">
+        {state === 'connected' && onStartMirror && (
+          <button type="button" onClick={onStartMirror} className="btn-mirror">
+            开始投屏
+          </button>
+        )}
+        <button type="button" onClick={onDisconnect} className="btn-disconnect">
+          断开
+        </button>
+      </div>
     </article>
   )
 }
