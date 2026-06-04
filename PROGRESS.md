@@ -220,3 +220,25 @@ QtScrcpy 全量蓝图推进，一次 UI 重构 + 四项功能，全部 TDD：
 - **映射模式 detach 常规鼠标**：setKeymapMode 切换 control-bridge 与 keymap-bridge，
   避免事件冲突。FPS 视角用 Pointer Lock 捕获相对移动。
 - **坐标 0..1 相对值**：适配不同分辨率设备，注入时 × 实际宽高。
+
+## 2026-06-04: 真机反馈修复 + UI 配置增强
+
+### 真机反馈修复
+- 左键点击无效：injectTouch buttons 须置 Primary
+- 断开卡"连接中"：handleDisconnect 须调 connection.disconnect()
+- 锁屏黑屏：powerOn + backOrScreenOn + resetVideo（缺关键帧）
+- 按键映射按钮空白：全局 button 白字 + 白底 → 补 color
+- 工具栏图标偏小：40→52px / 20→28px
+- 拖拽失效（HTML 被浏览器打开）：drag 事件绑到整个 mirror-view，始终 preventDefault
+- 电脑→手机粘贴免快捷键：control-bridge 监听原生 paste 事件，普通 Ctrl+V 直传
+
+### UI 配置增强
+- 剪贴板同步开关（默认开，左栏设置区，ref 在回调读最新值双向 gate）
+- 左右栏可折叠（AppLayout chevron 按钮 + grid 列宽归零）
+- 文件树隐藏文件开关（默认关，过滤 . 开头，Eye/EyeOff 切换）
+- 文件列表 Download/DCIM/Pictures 置顶
+
+189 tests pass, build success。
+
+### 文档
+- HANDOFF / README 更新为真实功能状态（脱离"工程骨架阶段"描述）

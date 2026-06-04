@@ -6,7 +6,10 @@
 
 WebScrcpy 是一个 Browser-first 的 Android 投屏控制项目设计。它计划使用 WebUSB/WebADB 连接 Android 设备，通过 ScrcpyServer 获取实时音视频流，并在浏览器中完成投屏、控制、文件传输、APK 安装、截图、录屏、剪贴板同步、按键映射、多设备和群控。
 
-核心架构和需求已整理在 `docs/` 目录中。当前处于工程骨架阶段，前端应用壳和 Companion Service 健康检查已可运行。
+核心架构和需求整理在 `docs/` 目录。当前已实现完整投屏链路：连接、音视频、
+鼠标键盘控制、侧边工具栏、文件管理、剪贴板双向同步、录屏、拖拽上传、
+按键映射（点击/摇杆/FPS 视角）。已在真机（Android 16）验证投屏。
+剩余多设备群控、WiFi 无线连接、AI 对话为后续规划。
 
 ## 怎么跑
 
@@ -21,6 +24,12 @@ cd WebScrcpy
 
 ```bash
 npm install
+```
+
+下载 scrcpy-server 二进制（投屏必需，v3.3.3，GPLv3 不入库）：
+
+```bash
+npm run fetch-server
 ```
 
 启动前端：
@@ -47,7 +56,9 @@ npm test
 npm run build
 ```
 
-当前阶段可以打开 Vite 输出的本地地址，查看项目状态页，并使用"检查 Companion"按钮探测本机 `http://127.0.0.1:8081/healthz`。
+用 Chrome 或 Edge 打开 Vite 输出的本地地址（需 localhost 或 HTTPS 安全上下文），
+插入已开启「USB 调试」的 Android 设备，点击「连接」授权后自动开始投屏。
+WiFi 模式需启动 Companion Service（`npm run companion:dev`，当前仅健康检查骨架）。
 
 ## 用了什么
 
@@ -61,15 +72,22 @@ npm run build
 
 ## 主要功能
 
-- Android 实时投屏。
-- 鼠标、键盘和多点触控控制。
-- USB 直连和 Companion 增强 WiFi 连接。
-- 文件传输和 APK 安装。
-- 截图和录屏。
-- 剪贴板同步。
-- 音频转发。
-- 可视化 Key Mapping 编辑器。
+已实现：
+
+- Android 实时投屏（H.264 + WebCodecs）。
+- 鼠标、键盘和多点触控控制 + 侧边工具栏（电源/音量/Home/Back/旋转/截图等）。
+- USB 直连。
+- 文件传输、APK 安装、拖拽上传。
+- 截图和录屏（webm）。
+- 剪贴板双向同步（可开关）。
+- 音频转发（Opus）。
+- 可视化 Key Mapping 编辑器（点击/摇杆/FPS 视角）。
+
+规划中：
+
+- WiFi 无线连接（需 Companion Service）。
 - 多设备连接和群控。
+- AI 对话、大文件分块进度、按键映射模板库。
 
 ## 许可
 
