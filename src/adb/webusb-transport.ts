@@ -42,6 +42,10 @@ class WebUsbAdbConnection implements AdbConnection {
   onDisconnect(callback: () => void): void {
     this._disconnectCallbacks.push(callback)
   }
+
+  getAdb(): Adb {
+    return this._adb
+  }
 }
 
 export class WebUsbAdbTransport implements AdbTransportService {

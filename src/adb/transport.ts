@@ -6,6 +6,7 @@ export interface AdbConnection {
   shell(command: string): Promise<string>
   disconnect(): Promise<void>
   onDisconnect(callback: () => void): void
+  getAdb?(): unknown
 }
 
 export interface AdbTransportService {
