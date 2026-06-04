@@ -6,9 +6,10 @@ import type { ConnectionState, DeviceError, DeviceInfo } from './adb/types'
 import { checkCompanionHealth, type CompanionHealthStatus } from './app/companionHealth'
 import { DeviceCard } from './components/DeviceCard'
 import { DevicePicker } from './components/DevicePicker'
+import { MirrorOptions } from './components/MirrorOptions'
 import { MirrorView } from './components/MirrorView'
 import { ScrcpySession } from './scrcpy/session'
-import type { ScrcpyState } from './scrcpy/types'
+import { SCRCPY_DEFAULT_OPTIONS, type ScrcpyStartOptions, type ScrcpyState } from './scrcpy/types'
 import './styles.css'
 
 type AppProps = {
@@ -31,8 +32,22 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport }: App
   const [mirrorSerial, setMirrorSerial] = useState<string | null>(null)
   const [scrcpyState, setScrcpyState] = useState<ScrcpyState>('idle')
   const [mirrorError, setMirrorError] = useState<string | null>(null)
+  const [deviceOptions, setDeviceOptions] = useState<Map<string, Required<ScrcpyStartOptions>>>(new Map())
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const sessionRef = useRef<ScrcpySession | null>(null)
+  const lastMirrorParams = useRef<{ serial: string; options: Required<ScrcpyStartOptions> } | null>(null)
+
+  function getDeviceOptions(serial: string): Required<ScrcpyStartOptions> {
+    return deviceOptions.get(serial) ?? SCRCPY_DEFAULT_OPTIONS
+  }
+
+  function setOptionsFor(serial: string, options: Required<ScrcpyStartOptions>) {
+    setDeviceOptions((prev) => {
+      const next = new Map(prev)
+      next.set(serial, options)
+      return next
+    })
+  }
 
   async function handleCheckCompanion() {
     setChecking(true)
@@ -80,7 +95,7 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport }: App
     })
   }
 
-  async function handleStartMirror(serial: string) {
+  async function handleStartMirror(serial: string, options: Required<ScrcpyStartOptions>) {
     const entry = devices.get(serial)
     if (!entry) return
     const adb = entry.connection.getAdb?.() as Adb | undefined
@@ -91,6 +106,7 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport }: App
       return
     }
 
+    lastMirrorParams.current = { serial, options }
     setMirrorSerial(serial)
     setScrcpyState('idle')
     setMirrorError(null)
@@ -106,12 +122,23 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport }: App
         setScrcpyState('error')
         return
       }
-      session.start(canvasRef.current).catch((error) => {
+      session.start(canvasRef.current, options).catch((error) => {
         console.error('[投屏失败]', error)
         setMirrorError(formatError(error))
         setScrcpyState('error')
       })
     })
+  }
+
+  async function handleRetry() {
+    const params = lastMirrorParams.current
+    if (!params) return
+    // 先停掉失败的 session 再重新启动
+    if (sessionRef.current) {
+      await sessionRef.current.stop().catch(() => {})
+      sessionRef.current = null
+    }
+    await handleStartMirror(params.serial, params.options)
   }
 
   async function handleStopMirror() {
@@ -127,7 +154,13 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport }: App
   if (mirrorSerial) {
     return (
       <main className="app-shell">
-        <MirrorView scrcpyState={scrcpyState} error={mirrorError} onStop={handleStopMirror} canvasRef={canvasRef} />
+        <MirrorView
+          scrcpyState={scrcpyState}
+          error={mirrorError}
+          onStop={handleStopMirror}
+          onRetry={handleRetry}
+          canvasRef={canvasRef}
+        />
       </main>
     )
   }
@@ -163,13 +196,20 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport }: App
         <DevicePicker onConnect={handleConnect} connecting={connecting} error={deviceError} />
         <div className="device-list">
           {[...devices.entries()].map(([serial, entry]) => (
-            <DeviceCard
-              key={serial}
-              info={entry.info}
-              state={entry.state}
-              onDisconnect={() => handleDisconnect(serial)}
-              onStartMirror={() => handleStartMirror(serial)}
-            />
+            <div key={serial} className="device-entry">
+              <DeviceCard
+                info={entry.info}
+                state={entry.state}
+                onDisconnect={() => handleDisconnect(serial)}
+              />
+              {entry.state === 'connected' && (
+                <MirrorOptions
+                  options={getDeviceOptions(serial)}
+                  onChange={(opts) => setOptionsFor(serial, opts)}
+                  onStart={() => handleStartMirror(serial, getDeviceOptions(serial))}
+                />
+              )}
+            </div>
           ))}
         </div>
       </section>

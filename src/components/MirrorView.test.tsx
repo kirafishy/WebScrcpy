@@ -54,4 +54,56 @@ describe('MirrorView', () => {
     render(<MirrorView scrcpyState="streaming" onStop={vi.fn()} canvasRef={canvasRef} />)
     expect(canvasRef.current?.getAttribute('tabindex')).toBe('0')
   })
+
+  it('pushing 状态显示 loading spinner', () => {
+    const canvasRef = createRef<HTMLCanvasElement>()
+    const { container } = render(
+      <MirrorView scrcpyState="pushing" onStop={vi.fn()} canvasRef={canvasRef} />,
+    )
+    expect(container.querySelector('.mirror-view-spinner')).not.toBeNull()
+  })
+
+  it('starting 状态显示 loading spinner', () => {
+    const canvasRef = createRef<HTMLCanvasElement>()
+    const { container } = render(
+      <MirrorView scrcpyState="starting" onStop={vi.fn()} canvasRef={canvasRef} />,
+    )
+    expect(container.querySelector('.mirror-view-spinner')).not.toBeNull()
+  })
+
+  it('streaming 状态不显示 spinner', () => {
+    const canvasRef = createRef<HTMLCanvasElement>()
+    const { container } = render(
+      <MirrorView scrcpyState="streaming" onStop={vi.fn()} canvasRef={canvasRef} />,
+    )
+    expect(container.querySelector('.mirror-view-spinner')).toBeNull()
+  })
+
+  it('error 状态显示重试按钮并触发 onRetry', () => {
+    const onRetry = vi.fn()
+    const canvasRef = createRef<HTMLCanvasElement>()
+    render(
+      <MirrorView scrcpyState="error" error="boom" onStop={vi.fn()} onRetry={onRetry} canvasRef={canvasRef} />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: '重试' }))
+    expect(onRetry).toHaveBeenCalledOnce()
+  })
+
+  it('未传 onRetry 时 error 态不渲染重试按钮', () => {
+    const canvasRef = createRef<HTMLCanvasElement>()
+    render(<MirrorView scrcpyState="error" error="boom" onStop={vi.fn()} canvasRef={canvasRef} />)
+    expect(screen.queryByRole('button', { name: '重试' })).toBeNull()
+  })
+
+  it('streaming 状态显示全屏按钮', () => {
+    const canvasRef = createRef<HTMLCanvasElement>()
+    render(<MirrorView scrcpyState="streaming" onStop={vi.fn()} canvasRef={canvasRef} />)
+    expect(screen.getByRole('button', { name: '全屏' })).toBeDefined()
+  })
+
+  it('点击全屏按钮不抛错（jsdom 无 requestFullscreen）', () => {
+    const canvasRef = createRef<HTMLCanvasElement>()
+    render(<MirrorView scrcpyState="streaming" onStop={vi.fn()} canvasRef={canvasRef} />)
+    expect(() => fireEvent.click(screen.getByRole('button', { name: '全屏' }))).not.toThrow()
+  })
 })

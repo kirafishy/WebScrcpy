@@ -5,6 +5,7 @@ interface MirrorViewProps {
   scrcpyState: ScrcpyState
   error?: string | null
   onStop: () => void
+  onRetry?: () => void
   canvasRef: RefObject<HTMLCanvasElement | null>
 }
 
@@ -16,21 +17,45 @@ const stateLabels: Partial<Record<ScrcpyState, string>> = {
   stopped: '已停止',
 }
 
-export function MirrorView({ scrcpyState, error, onStop, canvasRef }: MirrorViewProps) {
+const LOADING_STATES: ScrcpyState[] = ['pushing', 'starting']
+
+export function MirrorView({ scrcpyState, error, onStop, onRetry, canvasRef }: MirrorViewProps) {
   const label = stateLabels[scrcpyState]
+  const isLoading = LOADING_STATES.includes(scrcpyState)
+
+  function handleFullscreen() {
+    canvasRef.current?.requestFullscreen?.().catch(() => {})
+  }
 
   return (
     <section className="mirror-view">
-      {label && <div className="mirror-view-status">{label}</div>}
+      {label && (
+        <div className="mirror-view-status">
+          {isLoading && <span className="mirror-view-spinner" aria-hidden="true" />}
+          {label}
+        </div>
+      )}
       {scrcpyState === 'error' && error && (
         <pre className="mirror-view-error" role="alert">
           {error}
         </pre>
       )}
       <canvas ref={canvasRef} tabIndex={0} className="mirror-view-canvas" />
-      <button type="button" onClick={onStop} className="btn-stop" aria-label="停止投屏">
-        {scrcpyState === 'error' ? '返回' : '停止投屏'}
-      </button>
+      <div className="mirror-view-actions">
+        {scrcpyState === 'streaming' && (
+          <button type="button" onClick={handleFullscreen} className="btn-fullscreen" aria-label="全屏">
+            全屏
+          </button>
+        )}
+        {scrcpyState === 'error' && onRetry && (
+          <button type="button" onClick={onRetry} className="btn-retry" aria-label="重试">
+            重试
+          </button>
+        )}
+        <button type="button" onClick={onStop} className="btn-stop" aria-label="停止投屏">
+          {scrcpyState === 'error' ? '返回' : '停止投屏'}
+        </button>
+      </div>
     </section>
   )
 }
