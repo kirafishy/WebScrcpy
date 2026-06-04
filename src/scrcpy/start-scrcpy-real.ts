@@ -20,7 +20,8 @@ export async function startScrcpyReal(
   const scrcpyOptions = new AdbScrcpyOptions3_3(
     {
       video: true,
-      audio: false,
+      audio: options.audio,
+      audioCodec: options.audioCodec,
       control: true,
       maxSize: options.maxSize,
       maxFps: options.maxFps,
@@ -61,8 +62,26 @@ export async function startScrcpyReal(
     ? createControllerAdapter(client.controller, videoStreamData.width, videoStreamData.height)
     : null
 
+  // 音频流（可能 disabled/errored/success）。success 时拿 metadata.stream。
+  // 音频流也必须消费，否则背压同样会阻塞连接。
+  let audioIterable: AsyncIterable<ScrcpyVideoPacket> | null = null
+  try {
+    const audioMeta = await client.audioStream
+    if (audioMeta && audioMeta.type === 'success') {
+      console.info('[scrcpy] 音频流就绪', { codec: audioMeta.codec.webCodecId })
+      audioIterable = createVideoIterable(
+        audioMeta.stream as unknown as ReadableStream<ScrcpyMediaStreamPacket>,
+      )
+    } else {
+      console.info('[scrcpy] 音频流不可用', { type: audioMeta?.type ?? 'undefined' })
+    }
+  } catch (error) {
+    console.warn('[scrcpy] 获取音频流失败', error)
+  }
+
   return {
     videoStream: videoIterable,
+    audioStream: audioIterable,
     controller: controller!,
     close: () => client.close(),
   }

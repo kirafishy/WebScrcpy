@@ -34,6 +34,7 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
   const [mirrorSerial, setMirrorSerial] = useState<string | null>(null)
   const [scrcpyState, setScrcpyState] = useState<ScrcpyState>('idle')
   const [mirrorError, setMirrorError] = useState<string | null>(null)
+  const [muted, setMuted] = useState(true)
   const [deviceOptions, setDeviceOptions] = useState<Map<string, Required<ScrcpyStartOptions>>>(new Map())
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const sessionRef = useRef<ScrcpySession | null>(null)
@@ -131,8 +132,9 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
     const session = new ScrcpySession(adb)
     session.onStateChange((s) => {
       setScrcpyState(s)
-      // 投屏成功进入 streaming 时持久化本次参数
+      // 投屏成功进入 streaming 时持久化本次参数 + 同步静音状态
       if (s === 'streaming') {
+        session.setMuted(muted)
         getConfigStore()
           .saveDeviceConfig({ serial, options, updatedAt: Date.now() })
           .catch((error) => console.warn('[配置保存失败]', error))
@@ -176,14 +178,22 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
     setMirrorError(null)
   }
 
+  function handleToggleMute() {
+    const next = !muted
+    setMuted(next)
+    sessionRef.current?.setMuted(next)
+  }
+
   if (mirrorSerial) {
     return (
       <main className="app-shell">
         <MirrorView
           scrcpyState={scrcpyState}
           error={mirrorError}
+          muted={muted}
           onStop={handleStopMirror}
           onRetry={handleRetry}
+          onToggleMute={handleToggleMute}
           canvasRef={canvasRef}
         />
       </main>

@@ -4,8 +4,10 @@ import type { ScrcpyState } from '../scrcpy/types'
 interface MirrorViewProps {
   scrcpyState: ScrcpyState
   error?: string | null
+  muted?: boolean
   onStop: () => void
   onRetry?: () => void
+  onToggleMute?: () => void
   canvasRef: RefObject<HTMLCanvasElement | null>
 }
 
@@ -19,7 +21,15 @@ const stateLabels: Partial<Record<ScrcpyState, string>> = {
 
 const LOADING_STATES: ScrcpyState[] = ['pushing', 'starting']
 
-export function MirrorView({ scrcpyState, error, onStop, onRetry, canvasRef }: MirrorViewProps) {
+export function MirrorView({
+  scrcpyState,
+  error,
+  muted,
+  onStop,
+  onRetry,
+  onToggleMute,
+  canvasRef,
+}: MirrorViewProps) {
   const label = stateLabels[scrcpyState]
   const isLoading = LOADING_STATES.includes(scrcpyState)
 
@@ -45,6 +55,16 @@ export function MirrorView({ scrcpyState, error, onStop, onRetry, canvasRef }: M
         {scrcpyState === 'streaming' && (
           <button type="button" onClick={handleFullscreen} className="btn-fullscreen" aria-label="全屏">
             全屏
+          </button>
+        )}
+        {scrcpyState === 'streaming' && onToggleMute && (
+          <button
+            type="button"
+            onClick={onToggleMute}
+            className="btn-mute"
+            aria-label={muted ? '取消静音' : '静音'}
+          >
+            {muted ? '取消静音' : '静音'}
           </button>
         )}
         {scrcpyState === 'error' && onRetry && (

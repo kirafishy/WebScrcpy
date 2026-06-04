@@ -96,4 +96,44 @@ describe('ScrcpySession', () => {
     await session.start(canvas).catch(() => {})
     expect(session.state).toBe('error')
   })
+
+  it('默认未静音', () => {
+    const { mockFetchBinary, mockStartScrcpy } = createMockDeps()
+    const session = new ScrcpySession({} as any, mockFetchBinary, mockStartScrcpy)
+    expect(session.isMuted()).toBe(false)
+  })
+
+  it('setMuted 切换静音状态', () => {
+    const { mockFetchBinary, mockStartScrcpy } = createMockDeps()
+    const session = new ScrcpySession({} as any, mockFetchBinary, mockStartScrcpy)
+    session.setMuted(true)
+    expect(session.isMuted()).toBe(true)
+  })
+
+  it('有 audioStream 时消费音频流', async () => {
+    const audioPackets: ScrcpyVideoPacket[] = [
+      { type: 'configuration', data: new Uint8Array([1]) },
+      { type: 'data', data: new Uint8Array([2, 3]) },
+    ]
+    const consumed: ScrcpyVideoPacket[] = []
+    const mockStartScrcpy = vi.fn(async () => ({
+      videoStream: (async function* () {
+        yield { type: 'configuration', data: new Uint8Array([0]) } as ScrcpyVideoPacket
+      })(),
+      audioStream: (async function* () {
+        for (const p of audioPackets) {
+          consumed.push(p)
+          yield p
+        }
+      })(),
+      controller: { injectTouch: vi.fn(), injectKeycode: vi.fn(), injectScroll: vi.fn(), injectText: vi.fn() },
+      close: vi.fn(async () => {}),
+    }))
+    const session = new ScrcpySession({} as any, vi.fn(async () => new ReadableStream<Uint8Array>()), mockStartScrcpy)
+    const canvas = document.createElement('canvas')
+    await session.start(canvas)
+    await new Promise((r) => setTimeout(r, 10))
+    // 音频流被消费（jsdom 无 AudioDecoder，player 降级但流仍被读取）
+    expect(consumed.length).toBe(2)
+  })
 })

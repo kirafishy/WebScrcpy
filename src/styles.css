@@ -208,3 +208,12 @@ button:disabled {
   border-radius: 6px;
   background: #fff;
 }
+
+.btn-mute {
+  background: #64748b;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 20px;
+  cursor: pointer;
+}

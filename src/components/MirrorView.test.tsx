@@ -106,4 +106,41 @@ describe('MirrorView', () => {
     render(<MirrorView scrcpyState="streaming" onStop={vi.fn()} canvasRef={canvasRef} />)
     expect(() => fireEvent.click(screen.getByRole('button', { name: '全屏' }))).not.toThrow()
   })
+
+  it('streaming 态显示静音按钮并触发 onToggleMute', () => {
+    const onToggleMute = vi.fn()
+    const canvasRef = createRef<HTMLCanvasElement>()
+    render(
+      <MirrorView
+        scrcpyState="streaming"
+        muted={true}
+        onToggleMute={onToggleMute}
+        onStop={vi.fn()}
+        canvasRef={canvasRef}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: '取消静音' }))
+    expect(onToggleMute).toHaveBeenCalledOnce()
+  })
+
+  it('未静音时按钮显示"静音"', () => {
+    const canvasRef = createRef<HTMLCanvasElement>()
+    render(
+      <MirrorView
+        scrcpyState="streaming"
+        muted={false}
+        onToggleMute={vi.fn()}
+        onStop={vi.fn()}
+        canvasRef={canvasRef}
+      />,
+    )
+    expect(screen.getByRole('button', { name: '静音' })).toBeDefined()
+  })
+
+  it('未传 onToggleMute 时不渲染静音按钮', () => {
+    const canvasRef = createRef<HTMLCanvasElement>()
+    render(<MirrorView scrcpyState="streaming" onStop={vi.fn()} canvasRef={canvasRef} />)
+    expect(screen.queryByRole('button', { name: '静音' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '取消静音' })).toBeNull()
+  })
 })

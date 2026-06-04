@@ -3,6 +3,7 @@ import { AdbScrcpyService } from './adb-scrcpy-service'
 import type { ScrcpyClientResult } from './adb-scrcpy-service'
 import { ControlBridge } from './control-bridge'
 import { WebCodecsVideoRenderer } from './video-renderer'
+import { WebCodecsAudioPlayer } from './audio-player'
 import { startScrcpyReal } from './start-scrcpy-real'
 import type { ScrcpyStartOptions, ScrcpyState } from './types'
 
@@ -12,6 +13,7 @@ type StartScrcpy = (adb: Adb, binary: ReadableStream<Uint8Array>, options: Requi
 export class ScrcpySession {
   private _service: AdbScrcpyService
   private _renderer = new WebCodecsVideoRenderer()
+  private _audioPlayer = new WebCodecsAudioPlayer()
   private _bridge: ControlBridge | null = null
   private _stateCallbacks: Array<(state: ScrcpyState) => void> = []
   private _consuming = false
@@ -31,6 +33,7 @@ export class ScrcpySession {
     this._renderer.attach(canvas)
     await this._service.start(options)
     this.consumeVideoStream()
+    this.consumeAudioStream()
     this.attachControlBridge(canvas)
   }
 
@@ -40,6 +43,7 @@ export class ScrcpySession {
       this._bridge.detach()
       this._bridge = null
     }
+    this._audioPlayer.stop()
     this._renderer.detach()
     await this._service.stop()
   }
@@ -56,6 +60,18 @@ export class ScrcpySession {
     return this._bridge?.isAttached() ?? false
   }
 
+  isAudioPlaying(): boolean {
+    return this._audioPlayer.isPlaying()
+  }
+
+  setMuted(muted: boolean): void {
+    this._audioPlayer.setMuted(muted)
+  }
+
+  isMuted(): boolean {
+    return this._audioPlayer.isMuted()
+  }
+
   private consumeVideoStream(): void {
     const stream = this._service.getVideoStream()
     if (!stream) return
@@ -65,6 +81,20 @@ export class ScrcpySession {
       for await (const packet of stream) {
         if (!this._consuming) break
         this._renderer.feed(packet)
+      }
+    }
+    consume().catch(() => {})
+  }
+
+  private consumeAudioStream(): void {
+    const stream = this._service.getAudioStream()
+    if (!stream) return
+
+    this._audioPlayer.start()
+    const consume = async () => {
+      for await (const packet of stream) {
+        if (!this._consuming) break
+        this._audioPlayer.feed(packet)
       }
     }
     consume().catch(() => {})

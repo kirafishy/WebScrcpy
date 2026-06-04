@@ -6,7 +6,7 @@ import type { DeviceConfig } from './config-store'
 function makeConfig(serial: string): DeviceConfig {
   return {
     serial,
-    options: { maxSize: 1920, maxFps: 60, bitRate: 8_000_000, videoCodec: 'h264' },
+    options: { maxSize: 1920, maxFps: 60, bitRate: 8_000_000, videoCodec: 'h264', audio: true, audioCodec: 'opus' },
     updatedAt: 1000,
   }
 }
@@ -38,7 +38,7 @@ describe('ConfigStore', () => {
     await store.saveDeviceConfig(makeConfig('device-b'))
     const updated: DeviceConfig = {
       serial: 'device-b',
-      options: { maxSize: 1280, maxFps: 30, bitRate: 4_000_000, videoCodec: 'h264' },
+      options: { maxSize: 1280, maxFps: 30, bitRate: 4_000_000, videoCodec: 'h264', audio: false, audioCodec: 'opus' },
       updatedAt: 2000,
     }
     await store.saveDeviceConfig(updated)

@@ -5,6 +5,8 @@ export interface ScrcpyStartOptions {
   maxFps?: number
   bitRate?: number
   videoCodec?: 'h264'
+  audio?: boolean
+  audioCodec?: 'opus'
 }
 
 export const SCRCPY_DEFAULT_OPTIONS: Required<ScrcpyStartOptions> = {
@@ -12,6 +14,8 @@ export const SCRCPY_DEFAULT_OPTIONS: Required<ScrcpyStartOptions> = {
   maxFps: 60,
   bitRate: 8_000_000,
   videoCodec: 'h264',
+  audio: true,
+  audioCodec: 'opus',
 }
 
 export interface ScrcpyVideoPacket {
