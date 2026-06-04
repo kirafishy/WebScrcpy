@@ -23,6 +23,7 @@ interface ActiveState {
 export class KeymapEngine {
   private _scheme: KeymapScheme
   private _sink: TouchSink
+  private _getAspectRatio: () => number
   // control.id → 分配的 pointerId
   private _pointerIds = new Map<string, number>()
   // control.id → 运行状态
@@ -31,9 +32,11 @@ export class KeymapEngine {
   private _keyToControl = new Map<string, KeymapControl>()
   private _fpsControl: KeymapControl | null = null
 
-  constructor(scheme: KeymapScheme, sink: TouchSink) {
+  /** @param getAspectRatio 返回 width/height，用于修正摇杆斜向像素距离 */
+  constructor(scheme: KeymapScheme, sink: TouchSink, getAspectRatio: () => number = () => 1) {
     this._scheme = scheme
     this._sink = sink
+    this._getAspectRatio = getAspectRatio
     let nextId = 1
     for (const c of scheme.controls) {
       this._pointerIds.set(c.id, nextId++)
@@ -146,6 +149,9 @@ export class KeymapEngine {
 
   private joystickOffset(dirs: Set<string>, control: KeymapControl) {
     const r = control.radius ?? KEYMAP_DEFAULT_RADIUS
+    // 修正宽高比：相同的相对坐标 r，注入设备后 y 方向像素 = r*height，x = r*width
+    // 竖屏时 height > width，斜向会偏垂直。用 width/height 压缩 oy 使像素距离相等。
+    const ar = this._getAspectRatio() // width/height，竖屏 < 1
     let vx = 0
     let vy = 0
     if (dirs.has('up')) vy -= 1
@@ -154,6 +160,6 @@ export class KeymapEngine {
     if (dirs.has('right')) vx += 1
     const len = Math.hypot(vx, vy)
     if (len === 0) return { ox: 0, oy: 0 }
-    return { ox: (vx / len) * r, oy: (vy / len) * r }
+    return { ox: (vx / len) * r, oy: (vy / len) * r * ar }
   }
 }

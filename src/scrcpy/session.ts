@@ -85,11 +85,12 @@ export class ScrcpySession {
     return this._renderer.getResolution()
   }
 
-  /** 切换按键映射模式：on 时停用常规鼠标控制，由映射桥接接管 */
-  setKeymapMode(on: boolean): void {
+  /** 切换按键映射模式：fpsMode=true 时停用常规鼠标控制；非FPS模式保持鼠标可点击 */
+  setKeymapMode(on: boolean, fpsMode = false): void {
     if (!this._canvas) return
     if (on) {
-      this._bridge?.detach()
+      // 仅 FPS 模式需要独占鼠标（Pointer Lock），非 FPS 模式保持 ControlBridge 运行
+      if (fpsMode) this._bridge?.detach()
     } else if (this._bridge) {
       this._bridge.attach(this._canvas)
     }

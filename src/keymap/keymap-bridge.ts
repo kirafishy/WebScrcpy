@@ -10,6 +10,7 @@ export class KeymapBridge {
   private _engine: KeymapEngine
   private _session: ScrcpySession
   private _canvas: HTMLCanvasElement | null = null
+  private _fpsMode: boolean
 
   private _onKeyDown = (e: KeyboardEvent) => {
     if (this._engine.handleKeyDown(e.code)) e.preventDefault()
@@ -23,6 +24,7 @@ export class KeymapBridge {
 
   constructor(scheme: KeymapScheme, session: ScrcpySession) {
     this._session = session
+    this._fpsMode = scheme.fpsMode ?? false
     const sink: TouchSink = {
       touch: (action, x01, y01, pointerId) => {
         const res = this._session.getResolution()
@@ -38,7 +40,11 @@ export class KeymapBridge {
         )
       },
     }
-    this._engine = new KeymapEngine(scheme, sink)
+    const getAspectRatio = () => {
+      const res = this._session.getResolution()
+      return res ? res.width / res.height : 1
+    }
+    this._engine = new KeymapEngine(scheme, sink, getAspectRatio)
   }
 
   attach(canvas: HTMLCanvasElement): void {
@@ -47,8 +53,8 @@ export class KeymapBridge {
     canvas.addEventListener('keyup', this._onKeyUp)
     canvas.addEventListener('mousemove', this._onMouseMove)
     if (!canvas.hasAttribute('tabindex')) canvas.setAttribute('tabindex', '0')
-    // 请求指针锁定以捕获 FPS 相对移动（jsdom 无该 API）
-    if (typeof canvas.requestPointerLock === 'function') {
+    // 仅 fpsMode 时锁定鼠标；非 FPS 模式保持鼠标可见，可与画面点击共存
+    if (this._fpsMode && typeof canvas.requestPointerLock === 'function') {
       canvas.requestPointerLock()
     }
   }

@@ -1,9 +1,11 @@
+import type { RefObject } from 'react'
 import type { KeymapControl } from '../keymap/types'
 
 interface KeymapOverlayProps {
   controls: KeymapControl[]
   editing: boolean
   selectedId?: string | null
+  canvasRef: RefObject<HTMLCanvasElement | null>
   onSelect?: (id: string) => void
   onMove?: (id: string, x: number, y: number) => void
 }
@@ -23,6 +25,7 @@ export function KeymapOverlay({
   controls,
   editing,
   selectedId,
+  canvasRef,
   onSelect,
   onMove,
 }: KeymapOverlayProps) {
@@ -30,9 +33,10 @@ export function KeymapOverlay({
     if (!editing) return
     e.preventDefault()
     onSelect?.(id)
-    const parent = (e.currentTarget as HTMLElement).parentElement
-    if (!parent || !onMove) return
-    const rect = parent.getBoundingClientRect()
+    if (!onMove) return
+    // 用 canvas 实际渲染区域（非 canvas-wrap）做坐标基准，避免折叠侧边栏后偏移
+    const rect = canvasRef.current?.getBoundingClientRect()
+    if (!rect) return
     const move = (ev: PointerEvent) => {
       const x = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width))
       const y = Math.max(0, Math.min(1, (ev.clientY - rect.top) / rect.height))

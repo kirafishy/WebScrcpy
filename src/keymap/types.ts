@@ -20,6 +20,8 @@ export interface KeymapScheme {
   id: string
   name: string
   controls: KeymapControl[]
+  /** true = 运行时锁定鼠标（FPS 视角模式）；false = 鼠标自由，可同时点击画面 */
+  fpsMode?: boolean
 }
 
 /** 引擎注入触控的下游接口，坐标用 0..1 相对值 */
