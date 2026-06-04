@@ -76,6 +76,15 @@ export function KeymapEditor({ scheme, onChange }: KeymapEditorProps) {
 
   return (
     <div className="keymap-editor">
+      <label className="setting-toggle">
+        <input
+          type="checkbox"
+          checked={scheme.fpsMode ?? false}
+          onChange={(e) => onChange({ ...scheme, fpsMode: e.target.checked })}
+        />
+        FPS 模式（锁定鼠标，用于视角旋转）
+      </label>
+
       <div className="keymap-editor-add">
         <button type="button" onClick={() => add('tap')}>
           添加点击

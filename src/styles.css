@@ -268,24 +268,25 @@ button:disabled {
 /* ===== 三栏布局 ===== */
 .app-layout {
   display: grid;
-  grid-template-columns: 320px 0 1fr 0 360px;
+  grid-template-columns: 320px 1fr 360px;
   height: 100vh;
   gap: 1px;
   background: #e2e8f0;
 }
 
 .app-layout[data-left='closed'] {
-  grid-template-columns: 0 0 1fr 0 360px;
+  grid-template-columns: 0 1fr 360px;
 }
 .app-layout[data-right='closed'] {
-  grid-template-columns: 320px 0 1fr 0 0;
+  grid-template-columns: 320px 1fr 0;
 }
 .app-layout[data-left='closed'][data-right='closed'] {
-  grid-template-columns: 0 0 1fr 0 0;
+  grid-template-columns: 0 1fr 0;
 }
 
 .app-layout-left,
 .app-layout-right {
+  position: relative;
   background: #f8fafc;
   overflow-y: auto;
   padding: 16px;
@@ -293,10 +294,11 @@ button:disabled {
 
 .app-layout-panel--collapsed {
   padding: 0;
-  overflow: hidden;
+  overflow: visible; /* 折叠后按钮仍需可见 */
 }
 
 .app-layout-center {
+  position: relative;
   background: #0f172a;
   overflow-y: auto;
   display: flex;
@@ -305,28 +307,69 @@ button:disabled {
   justify-content: center;
 }
 
-/* 折叠/展开切换按钮，贴在中栏边缘 */
+/* 折叠/展开切换按钮 — claude.ai 风格 */
 .app-layout-toggle {
-  align-self: center;
-  position: relative;
-  z-index: 5;
-  width: 18px;
-  height: 48px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   border: none;
-  border-radius: 0 6px 6px 0;
-  background: #334155;
-  color: #e2e8f0;
+  border-radius: 6px;
+  background: transparent;
+  color: #94a3b8;
   cursor: pointer;
-}
-.app-layout-toggle--right {
-  border-radius: 6px 0 0 6px;
+  transition: background 0.12s, color 0.12s;
+  flex-shrink: 0;
 }
 .app-layout-toggle:hover {
-  background: #475569;
+  background: #e2e8f0;
+  color: #1e293b;
+}
+
+/* 左栏右上角内嵌按钮 */
+.app-layout-toggle--left-inside {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+  opacity: 0;
+}
+.app-layout-left:hover .app-layout-toggle--left-inside {
+  opacity: 1;
+}
+
+/* 右栏左上角内嵌按钮 */
+.app-layout-toggle--right-inside {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 1;
+  opacity: 0;
+}
+.app-layout-right:hover .app-layout-toggle--right-inside {
+  opacity: 1;
+}
+
+/* 折叠后：展开按钮浮在中栏左/右边缘 */
+.app-layout-toggle--left-outside,
+.app-layout-toggle--right-outside {
+  position: absolute;
+  top: 10px;
+  z-index: 10;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.10);
+  color: #64748b;
+}
+.app-layout-toggle--left-outside { left: 10px; }
+.app-layout-toggle--right-outside { right: 10px; }
+.app-layout-toggle--left-outside:hover,
+.app-layout-toggle--right-outside:hover {
+  background: #e2e8f0;
+  color: #1e293b;
 }
 
 @media (max-width: 1100px) {

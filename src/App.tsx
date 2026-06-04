@@ -50,6 +50,7 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
   const [rightTab, setRightTab] = useState('files')
   const [keymapScheme, setKeymapScheme] = useState<KeymapScheme>({ id: 'default', name: '默认', controls: [] })
   const [keymapMode, setKeymapMode] = useState(false)
+  const [showKeymapOverlay, setShowKeymapOverlay] = useState(true)
   const keymapBridgeRef = useRef<KeymapBridge | null>(null)
   const [deviceOptions, setDeviceOptions] = useState<Map<string, Required<ScrcpyStartOptions>>>(new Map())
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -280,7 +281,7 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
     if (!session) return
     const next = !keymapMode
     setKeymapMode(next)
-    session.setKeymapMode(next)
+    session.setKeymapMode(next, keymapScheme.fpsMode ?? false)
     if (next) {
       const bridge = new KeymapBridge(keymapScheme, session)
       keymapBridgeRef.current = bridge
@@ -442,10 +443,11 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
       onDropFiles={handleDropFiles}
       toolbar={toolbar}
       overlay={
-        (keymapScheme.controls.length > 0 || rightTab === 'keymap') && (
+        showKeymapOverlay && (keymapScheme.controls.length > 0 || rightTab === 'keymap') && (
           <KeymapOverlay
             controls={keymapScheme.controls}
             editing={rightTab === 'keymap' && !keymapMode}
+            canvasRef={canvasRef}
             onMove={(id, x, y) =>
               handleKeymapChange({
                 ...keymapScheme,
@@ -484,6 +486,14 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
               <p className="keymap-hint">
                 {keymapMode ? '映射运行中（按 ~ 退出）' : '编辑模式：拖动画面上的控件调位置，按 ~ 进入映射'}
               </p>
+              <label className="setting-toggle">
+                <input
+                  type="checkbox"
+                  checked={showKeymapOverlay}
+                  onChange={(e) => setShowKeymapOverlay(e.target.checked)}
+                />
+                按钮显示（画面上显示映射控件标记）
+              </label>
               <KeymapEditor scheme={keymapScheme} onChange={handleKeymapChange} />
             </div>
           ),
