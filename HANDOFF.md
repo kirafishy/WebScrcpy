@@ -2,27 +2,25 @@
 
 ## 当前状态
 
-Scrcpy 投屏 + 四项增强完成。真机投屏已验证成功（OnePlus PKX110 /
-Android 16，Chrome + USB）。控制增强、UI 打磨、配置持久化、音频投屏
-均已编码完成。131 个测试通过，build 成功。
+Scrcpy 投屏 + 增强 + 三栏重构 + 文件/剪贴板/录屏 完成。核心投屏 + 控制 +
+工具栏已真机验证。169 个测试通过，build 成功。
 
 ## 已完成
 
-- 项目骨架（React + Vite + Companion Service）
-- WebUSB/WebADB 设备连接（传输层 + 状态管理 + UI）
-- Scrcpy 投屏全链路：推送 → 启动 → WebCodecs 解码 → Canvas 渲染 → 控制
+- 项目骨架、WebUSB/WebADB 连接、Scrcpy 投屏全链路（真机验证）
 - scrcpy server 下载脚本（npm run fetch-server，v3.3.3）
-- 真机端到端验证通过（核心投屏）
-- **控制增强**：鼠标左/中/右键区分（触控/Home/Back）、修饰键组合、文本输入
-- **UI 打磨**：loading spinner、错误重试、全屏、投屏参数面板（MirrorOptions）
-- **配置持久化**：IndexedDB（src/storage/config-store.ts），按 serial 记忆参数
-- **音频投屏**：自研 WebCodecsAudioPlayer（Opus 解码 + Web Audio 播放 + 静音）
+- 控制增强（左/中/右键、修饰键、文本输入）、UI 打磨、配置持久化、音频投屏
+- 侧边工具栏（屏幕开关/电源/音量/Home/Back/切换应用/截图）+ 锁屏黑屏修复
+- **三栏布局**：AppLayout（左设备/中投屏/右标签页）+ Tabs 组件
+- **剪贴板同步**：Ctrl+C / Ctrl+Shift+V + 工具栏按钮，双向
+- **文件管理树**：右栏标签1，浏览 /sdcard/、上传/下载/删除/APK 安装
+- **录屏**：MediaRecorder 录画面+音频，下载 webm
 
-## ⚠️ 本阶段新增功能待真机验证
+## ⚠️ 待真机验证（本阶段新增）
 
-已编码 + 单测通过，但尚未真机端到端验证：右键返回/中键 Home/修饰键组合/
-文本输入、loading/重试/全屏/参数面板、重连参数回填、**音频**（风险最高，
-Opus 假定 48kHz/2ch，实际不符需调 audio-player.ts；默认静音需手动取消）。
+已编码 + 单测通过，未真机验证：三栏布局体验、剪贴板双向（需 HTTPS/
+localhost + 剪贴板权限）、文件树（上传/下载/删除/装 APK）、录屏（webm 含声音）。
+注意：navigator.clipboard 需安全上下文；文件操作大文件未做分块进度。
 
 ## 文件结构
 

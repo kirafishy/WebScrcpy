@@ -163,3 +163,35 @@
 - 触控坐标用解码器真实分辨率（sizeChanged）替代兜底 1080x1920
 
 145 tests pass, build success。
+
+## 2026-06-04: 三栏布局 + 文件管理 + 剪贴板 + 录屏
+
+QtScrcpy 全量蓝图推进，一次 UI 重构 + 四项功能，全部 TDD：
+
+### 模块一：三栏布局
+- 新增 AppLayout（grid 320/1fr/360，窄屏降级）+ Tabs（受控标签页）
+- App 从单列+全屏切换重构为三栏并存：左设备/中投屏/右标签页（文件/AI预留）
+- 投屏不再整页替换，可边投屏边操作
+
+### 模块二：剪贴板同步
+- ScrcpyControllerInterface 加 setClipboard；消费 client.clipboard 流
+- session onDeviceClipboard（设备→浏览器）/ setDeviceClipboard（浏览器→设备）
+- control-bridge 拦截 Ctrl+C / Ctrl+Shift+V；工具栏拉取/推送按钮
+
+### 模块三：文件管理树
+- 新增 src/files/file-service.ts：list/pull/push/remove/install（封装 adb.sync + shell）
+- FileTree 组件：导航式浏览、下载、删除（确认）、上传、APK 安装
+- 右栏标签1 接线，取首台已连接设备创建 FileService
+
+### 模块四：录屏
+- 新增 recorder.ts：canvas.captureStream + MediaRecorder 录 webm
+- audio-player 暴露 getMediaStream 混入音轨
+- session startRecording/stopRecording，工具栏录制按钮
+
+169 tests pass, build success。
+
+### 架构决策
+- **三栏并存替代全屏切换**：投屏与设备管理/文件操作同屏，提升多任务效率。
+- **文件 stream 兼容**：File.stream() 不可用时回退 arrayBuffer（测试环境）。
+- **录屏音频用原始流**：MediaStreamDestination 接在 gain 后，静音不影响录制内容。
+- **浏览器 API 守卫**：MediaRecorder/AudioDecoder/captureStream 全部 typeof 守卫降级，保证测试与不支持环境不崩。
