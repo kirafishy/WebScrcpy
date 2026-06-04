@@ -23,6 +23,7 @@ export class ScrcpySession {
   private _deviceClipboardCb: ((text: string) => void) | null = null
   private _copyShortcutCb: (() => void) | null = null
   private _pasteShortcutCb: (() => void) | null = null
+  private _pasteTextCb: ((text: string) => void) | null = null
 
   get state(): ScrcpyState {
     return this._service.state
@@ -200,10 +201,11 @@ export class ScrcpySession {
     this._service.getController()?.setClipboard(text, paste)
   }
 
-  /** 注册剪贴板快捷键处理（Ctrl+C 拉取 / Ctrl+Shift+V 推送） */
-  setClipboardShortcuts(onCopy: () => void, onPaste: () => void): void {
+  /** 注册剪贴板快捷键处理（Ctrl+C 拉取 / Ctrl+Shift+V 推送 / 原生 Ctrl+V 直接粘贴文本） */
+  setClipboardShortcuts(onCopy: () => void, onPaste: () => void, onPasteText?: (text: string) => void): void {
     this._copyShortcutCb = onCopy
     this._pasteShortcutCb = onPaste
+    this._pasteTextCb = onPasteText ?? null
   }
 
   /** 开始录屏（画面 + 音频） */
@@ -242,6 +244,7 @@ export class ScrcpySession {
     this._bridge.setClipboardShortcuts(
       () => this._copyShortcutCb?.(),
       () => this._pasteShortcutCb?.(),
+      (text) => this._pasteTextCb?.(text),
     )
     this._bridge.attach(canvas)
   }

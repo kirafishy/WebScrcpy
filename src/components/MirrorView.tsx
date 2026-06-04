@@ -35,8 +35,9 @@ export function MirrorView({
   const [dragActive, setDragActive] = useState(false)
 
   function handleDragOver(e: DragEvent) {
-    if (!onDropFiles) return
+    // 始终阻止默认，避免浏览器把拖入的文件当作导航直接打开
     e.preventDefault()
+    if (!onDropFiles) return
     e.dataTransfer.dropEffect = 'copy'
     setDragActive(true)
   }
@@ -46,15 +47,20 @@ export function MirrorView({
   }
 
   function handleDrop(e: DragEvent) {
-    if (!onDropFiles) return
     e.preventDefault()
     setDragActive(false)
+    if (!onDropFiles) return
     const files = Array.from(e.dataTransfer.files)
     if (files.length) onDropFiles(files)
   }
 
   return (
-    <section className="mirror-view">
+    <section
+      className="mirror-view"
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
       {label && scrcpyState !== 'streaming' && (
         <div className="mirror-view-status">
           {isLoading && <span className="mirror-view-spinner" aria-hidden="true" />}
@@ -71,12 +77,7 @@ export function MirrorView({
           重试
         </button>
       )}
-      <div
-        className={`mirror-view-stage${dragActive ? ' mirror-view-stage--drag' : ''}`}
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-      >
+      <div className={`mirror-view-stage${dragActive ? ' mirror-view-stage--drag' : ''}`}>
         <div className="mirror-view-canvas-wrap">
           <canvas ref={canvasRef} tabIndex={0} className="mirror-view-canvas" />
           {scrcpyState === 'streaming' && overlay}

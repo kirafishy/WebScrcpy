@@ -186,6 +186,7 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
     session.setClipboardShortcuts(
       () => handlePullClipboard(),
       () => handlePushClipboard(),
+      (text) => session.setDeviceClipboard(text, true),
     )
 
     // 等 canvas ref 挂载后再 start

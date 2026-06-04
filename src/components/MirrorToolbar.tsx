@@ -81,7 +81,7 @@ export function MirrorToolbar({
           title={label}
           onClick={onClick}
         >
-          <Icon size={20} aria-hidden="true" />
+          <Icon size={28} aria-hidden="true" />
         </button>
       ))}
     </div>

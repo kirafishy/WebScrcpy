@@ -13,6 +13,7 @@ export class ControlBridge {
   private _mouseDown = false
   private _onCopyShortcut: (() => void) | null = null
   private _onPasteShortcut: (() => void) | null = null
+  private _onPasteText: ((text: string) => void) | null = null
 
   private _onMouseDown = (e: MouseEvent) => this.handleMouseDown(e)
   private _onMouseMove = (e: MouseEvent) => this.handleMouseMove(e)
@@ -21,6 +22,13 @@ export class ControlBridge {
   private _onWheel = (e: WheelEvent) => this.handleWheel(e)
   private _onKeyDown = (e: KeyboardEvent) => this.handleKey(e, 'down')
   private _onKeyUp = (e: KeyboardEvent) => this.handleKey(e, 'up')
+  private _onPaste = (e: ClipboardEvent) => {
+    const text = e.clipboardData?.getData('text')
+    if (text && this._onPasteText) {
+      e.preventDefault()
+      this._onPasteText(text)
+    }
+  }
 
   constructor(controller: ScrcpyControllerInterface, deviceWidth: number, deviceHeight: number) {
     this._controller = controller
@@ -35,9 +43,11 @@ export class ControlBridge {
   }
 
   // 注册剪贴板快捷键回调（Ctrl+C 拉取设备剪贴板 / Ctrl+Shift+V 推送本机剪贴板）
-  setClipboardShortcuts(onCopy: () => void, onPaste: () => void): void {
+  // onPasteText：原生 paste 事件（普通 Ctrl+V）直接拿到文本推送到设备
+  setClipboardShortcuts(onCopy: () => void, onPaste: () => void, onPasteText?: (text: string) => void): void {
     this._onCopyShortcut = onCopy
     this._onPasteShortcut = onPaste
+    this._onPasteText = onPasteText ?? null
   }
 
   attach(canvas: HTMLCanvasElement): void {
@@ -49,6 +59,7 @@ export class ControlBridge {
     canvas.addEventListener('wheel', this._onWheel)
     canvas.addEventListener('keydown', this._onKeyDown)
     canvas.addEventListener('keyup', this._onKeyUp)
+    canvas.addEventListener('paste', this._onPaste as EventListener)
     // 让 canvas 可以接收键盘事件
     if (!canvas.hasAttribute('tabindex')) {
       canvas.setAttribute('tabindex', '0')
@@ -65,6 +76,7 @@ export class ControlBridge {
     canvas.removeEventListener('wheel', this._onWheel)
     canvas.removeEventListener('keydown', this._onKeyDown)
     canvas.removeEventListener('keyup', this._onKeyUp)
+    canvas.removeEventListener('paste', this._onPaste as EventListener)
     this._canvas = null
     this._mouseDown = false
   }
