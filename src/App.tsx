@@ -95,13 +95,19 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
           return next
         })
       })
-      // 回填上次保存的投屏参数（异步，失败不影响连接）
+      // 回填上次保存的投屏参数后自动开始投屏
       getConfigStore()
         .getDeviceConfig(info.serial)
         .then((saved) => {
+          const options = saved?.options ?? SCRCPY_DEFAULT_OPTIONS
           if (saved) setOptionsFor(info.serial, saved.options)
+          // 连接后自动投屏
+          void handleStartMirror(info.serial, options, connection)
         })
-        .catch((error) => console.warn('[配置回填失败]', error))
+        .catch((error) => {
+          console.warn('[配置回填失败]', error)
+          void handleStartMirror(info.serial, SCRCPY_DEFAULT_OPTIONS, connection)
+        })
     } catch (error) {
       setDeviceError(error as DeviceError)
     } finally {
@@ -125,10 +131,14 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
     })
   }
 
-  async function handleStartMirror(serial: string, options: Required<ScrcpyStartOptions>) {
-    const entry = devices.get(serial)
-    if (!entry) return
-    const adb = entry.connection.getAdb?.() as Adb | undefined
+  async function handleStartMirror(
+    serial: string,
+    options: Required<ScrcpyStartOptions>,
+    connection?: AdbConnection,
+  ) {
+    const conn = connection ?? devices.get(serial)?.connection
+    if (!conn) return
+    const adb = conn.getAdb?.() as Adb | undefined
     if (!adb) {
       setMirrorError('无法获取 ADB 实例（连接不支持 getAdb）')
       setMirrorSerial(serial)
@@ -205,6 +215,10 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
     const next = !muted
     setMuted(next)
     sessionRef.current?.setMuted(next)
+  }
+
+  function handleFullscreen() {
+    canvasRef.current?.requestFullscreen?.().catch(() => {})
   }
 
   // 拉取设备剪贴板：触发设备上报，onDeviceClipboard 回调会写入浏览器
@@ -286,7 +300,6 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
                 <MirrorOptions
                   options={getDeviceOptions(serial)}
                   onChange={(opts) => setOptionsFor(serial, opts)}
-                  onStart={() => handleStartMirror(serial, getDeviceOptions(serial))}
                 />
               )}
             </div>
@@ -301,6 +314,20 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
           {checking ? '检查中' : '检查 Companion'}
         </button>
       </section>
+
+      {mirrorSerial && scrcpyState === 'streaming' && (
+        <section className="mirror-controls" aria-label="投屏控制">
+          <h2>投屏控制</h2>
+          <div className="mirror-controls-btns">
+            <button type="button" onClick={handleFullscreen} className="btn-fullscreen">
+              全屏
+            </button>
+            <button type="button" onClick={handleToggleMute} className="btn-mute">
+              {muted ? '取消静音' : '静音'}
+            </button>
+          </div>
+        </section>
+      )}
     </div>
   )
 
@@ -308,15 +335,12 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
     <MirrorView
       scrcpyState={scrcpyState}
       error={mirrorError}
-      muted={muted}
-      onStop={handleStopMirror}
       onRetry={handleRetry}
-      onToggleMute={handleToggleMute}
       toolbar={toolbar}
       canvasRef={canvasRef}
     />
   ) : (
-    <p className="center-placeholder">选择左侧设备开始投屏</p>
+    <p className="center-placeholder">连接设备后自动开始投屏</p>
   )
 
   // 取第一台支持 getAdb 的已连接设备创建文件服务

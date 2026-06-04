@@ -3,7 +3,7 @@ import type { ScrcpyStartOptions } from '../scrcpy/types'
 interface MirrorOptionsProps {
   options: Required<ScrcpyStartOptions>
   onChange: (options: Required<ScrcpyStartOptions>) => void
-  onStart: () => void
+  onStart?: () => void
 }
 
 const SIZE_CHOICES = [1280, 1920, 2560]
@@ -62,9 +62,11 @@ export function MirrorOptions({ options, onChange, onStart }: MirrorOptionsProps
         </select>
       </label>
 
-      <button type="button" onClick={onStart} className="btn-mirror">
-        开始投屏
-      </button>
+      {onStart && (
+        <button type="button" onClick={onStart} className="btn-mirror">
+          重新投屏
+        </button>
+      )}
     </div>
   )
 }

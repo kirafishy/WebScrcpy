@@ -80,12 +80,16 @@ button:disabled {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
-  padding: 24px;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
 }
 
 .mirror-view-status {
-  color: #4b5563;
+  color: #cbd5e1;
   font-size: 0.95rem;
 }
 
@@ -105,7 +109,8 @@ button:disabled {
 
 .mirror-view-canvas {
   max-width: 100%;
-  max-height: 75vh;
+  max-height: 100%;
+  object-fit: contain;
   background: #000;
   border-radius: 8px;
   outline: none;
@@ -222,7 +227,11 @@ button:disabled {
 .mirror-view-stage {
   display: flex;
   gap: 12px;
-  align-items: flex-start;
+  align-items: stretch;
+  justify-content: center;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
 }
 
 .mirror-toolbar {
@@ -368,18 +377,20 @@ button:disabled {
 .file-tree-toolbar {
   display: flex;
   gap: 4px;
+  flex-wrap: wrap;
 }
 
 .file-tree-toolbar button {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
+  gap: 4px;
+  padding: 5px 10px;
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   background: #fff;
   cursor: pointer;
+  font-size: 0.78rem;
+  color: #334155;
 }
 
 .file-tree-toolbar button:disabled {
@@ -449,3 +460,19 @@ button.file-tree-name {
 .file-tree-actions button:hover {
   color: #2563eb;
 }
+
+/* 左栏投屏控制 */
+.mirror-controls-btns {
+  display: flex;
+  gap: 8px;
+}
+.mirror-controls-btns button {
+  flex: 1;
+  padding: 8px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  color: #fff;
+}
+.mirror-controls-btns .btn-fullscreen { background: #0891b2; }
+.mirror-controls-btns .btn-mute { background: #64748b; }

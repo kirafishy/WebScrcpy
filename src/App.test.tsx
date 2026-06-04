@@ -10,7 +10,7 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'WebScrcpy' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '检查 Companion' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: '文件' })).toBeInTheDocument()
-    expect(screen.getByText('选择左侧设备开始投屏')).toBeInTheDocument()
+    expect(screen.getByText('连接设备后自动开始投屏')).toBeInTheDocument()
   })
 
   it('点击后显示 Companion 在线状态', async () => {

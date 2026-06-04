@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Folder, File as FileIcon, Download, Trash2, RefreshCw, Upload, PackagePlus } from 'lucide-react'
+import { Folder, File as FileIcon, Download, Trash2, RefreshCw, Upload, PackagePlus, ArrowUp } from 'lucide-react'
 import type { FileEntry, FileService } from '../files/file-service'
 
 interface FileTreeProps {
@@ -99,16 +99,16 @@ export function FileTree({ service, rootPath }: FileTreeProps) {
     <div className="file-tree">
       <div className="file-tree-toolbar">
         <button type="button" onClick={goUp} aria-label="上级目录" disabled={path === rootPath}>
-          ↑
+          <ArrowUp size={15} aria-hidden="true" /> 上级
         </button>
         <button type="button" onClick={() => load(path)} aria-label="刷新">
-          <RefreshCw size={16} aria-hidden="true" />
+          <RefreshCw size={15} aria-hidden="true" /> 刷新
         </button>
         <button type="button" onClick={() => uploadRef.current?.click()} aria-label="上传文件">
-          <Upload size={16} aria-hidden="true" />
+          <Upload size={15} aria-hidden="true" /> 上传
         </button>
         <button type="button" onClick={() => apkRef.current?.click()} aria-label="安装 APK">
-          <PackagePlus size={16} aria-hidden="true" />
+          <PackagePlus size={15} aria-hidden="true" /> 装 APK
         </button>
         <input ref={uploadRef} type="file" hidden onChange={onUpload} />
         <input ref={apkRef} type="file" accept=".apk" hidden onChange={onInstallApk} />

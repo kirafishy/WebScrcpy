@@ -38,10 +38,15 @@ describe('MirrorOptions', () => {
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ bitRate: 4000000 }))
   })
 
-  it('开始按钮触发 onStart', () => {
+  it('传 onStart 时显示重新投屏按钮并触发', () => {
     const onStart = vi.fn()
     render(<MirrorOptions options={SCRCPY_DEFAULT_OPTIONS} onChange={vi.fn()} onStart={onStart} />)
-    fireEvent.click(screen.getByRole('button', { name: '开始投屏' }))
+    fireEvent.click(screen.getByRole('button', { name: '重新投屏' }))
     expect(onStart).toHaveBeenCalledOnce()
+  })
+
+  it('不传 onStart 时不渲染按钮', () => {
+    render(<MirrorOptions options={SCRCPY_DEFAULT_OPTIONS} onChange={vi.fn()} />)
+    expect(screen.queryByRole('button')).toBeNull()
   })
 })
