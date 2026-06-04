@@ -4,12 +4,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 
 describe('App', () => {
-  it('展示项目状态', () => {
+  it('展示三栏布局基础元素', () => {
     render(<App />)
 
     expect(screen.getByRole('heading', { name: 'WebScrcpy' })).toBeInTheDocument()
-    expect(screen.getByText(/当前处于工程骨架阶段/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '检查 Companion' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: '文件' })).toBeInTheDocument()
+    expect(screen.getByText('选择左侧设备开始投屏')).toBeInTheDocument()
   })
 
   it('点击后显示 Companion 在线状态', async () => {

@@ -1,4 +1,4 @@
-import { Activity, MonitorSmartphone, Server } from 'lucide-react'
+import { MonitorSmartphone } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { Adb } from '@yume-chan/adb'
 import type { AdbConnection, AdbTransportService } from './adb/transport'
@@ -9,6 +9,8 @@ import { DevicePicker } from './components/DevicePicker'
 import { MirrorOptions } from './components/MirrorOptions'
 import { MirrorToolbar } from './components/MirrorToolbar'
 import { MirrorView } from './components/MirrorView'
+import { AppLayout } from './components/AppLayout'
+import { Tabs } from './components/Tabs'
 import { ScrcpySession } from './scrcpy/session'
 import { SCRCPY_DEFAULT_OPTIONS, type ScrcpyStartOptions, type ScrcpyState } from './scrcpy/types'
 import { createConfigStore, type ConfigStore } from './storage/config-store'
@@ -36,6 +38,7 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
   const [scrcpyState, setScrcpyState] = useState<ScrcpyState>('idle')
   const [mirrorError, setMirrorError] = useState<string | null>(null)
   const [muted, setMuted] = useState(true)
+  const [rightTab, setRightTab] = useState('files')
   const [deviceOptions, setDeviceOptions] = useState<Map<string, Required<ScrcpyStartOptions>>>(new Map())
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const sessionRef = useRef<ScrcpySession | null>(null)
@@ -212,48 +215,12 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
     />
   )
 
-  if (mirrorSerial) {
-    return (
-      <main className="app-shell">
-        <MirrorView
-          scrcpyState={scrcpyState}
-          error={mirrorError}
-          muted={muted}
-          onStop={handleStopMirror}
-          onRetry={handleRetry}
-          onToggleMute={handleToggleMute}
-          toolbar={toolbar}
-          canvasRef={canvasRef}
-        />
-      </main>
-    )
-  }
-
-  return (
-    <main className="app-shell">
-      <section className="hero">
-        <div className="hero-title">
-          <MonitorSmartphone aria-hidden="true" size={32} />
-          <h1>WebScrcpy</h1>
-        </div>
-        <p>当前处于工程骨架阶段，正在建设前端应用壳和 Companion Service 基线。</p>
-      </section>
-
-      <section className="status-grid" aria-label="项目状态">
-        <article>
-          <Activity aria-hidden="true" />
-          <h2>前端</h2>
-          <p>Vite + React 应用已作为浏览器控制台入口。</p>
-        </article>
-        <article>
-          <Server aria-hidden="true" />
-          <h2>Companion</h2>
-          <p>{healthMessage(health)}</p>
-          <button type="button" onClick={handleCheckCompanion} disabled={checking}>
-            {checking ? '检查中' : '检查 Companion'}
-          </button>
-        </article>
-      </section>
+  const left = (
+    <div className="panel-left">
+      <div className="hero-title">
+        <MonitorSmartphone aria-hidden="true" size={28} />
+        <h1>WebScrcpy</h1>
+      </div>
 
       <section className="device-section" aria-label="设备连接">
         <h2>设备</h2>
@@ -277,8 +244,44 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
           ))}
         </div>
       </section>
-    </main>
+
+      <section className="companion-status" aria-label="Companion 状态">
+        <h2>Companion</h2>
+        <p>{healthMessage(health)}</p>
+        <button type="button" onClick={handleCheckCompanion} disabled={checking}>
+          {checking ? '检查中' : '检查 Companion'}
+        </button>
+      </section>
+    </div>
   )
+
+  const center = mirrorSerial ? (
+    <MirrorView
+      scrcpyState={scrcpyState}
+      error={mirrorError}
+      muted={muted}
+      onStop={handleStopMirror}
+      onRetry={handleRetry}
+      onToggleMute={handleToggleMute}
+      toolbar={toolbar}
+      canvasRef={canvasRef}
+    />
+  ) : (
+    <p className="center-placeholder">选择左侧设备开始投屏</p>
+  )
+
+  const right = (
+    <Tabs
+      active={rightTab}
+      onChange={setRightTab}
+      tabs={[
+        { key: 'files', label: '文件', content: <p className="center-placeholder">连接设备后显示文件管理</p> },
+        { key: 'ai', label: 'AI 对话', content: <p className="center-placeholder">AI 对话（预留）</p> },
+      ]}
+    />
+  )
+
+  return <AppLayout left={left} center={center} right={right} />
 }
 
 function healthMessage(health: CompanionHealthStatus | null) {
