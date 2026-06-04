@@ -1,3 +1,6 @@
 node_modules/
 dist/
 docs/private/
+
+# scrcpy-server 二进制为 GPLv3，按需通过 npm run fetch-server 下载
+public/scrcpy-server.jar

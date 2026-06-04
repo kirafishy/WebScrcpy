@@ -3,6 +3,7 @@ import { AdbScrcpyService } from './adb-scrcpy-service'
 import type { ScrcpyClientResult } from './adb-scrcpy-service'
 import { ControlBridge } from './control-bridge'
 import { WebCodecsVideoRenderer } from './video-renderer'
+import { startScrcpyReal } from './start-scrcpy-real'
 import type { ScrcpyStartOptions, ScrcpyState } from './types'
 
 type FetchBinary = () => Promise<ReadableStream<Uint8Array>>
@@ -20,7 +21,7 @@ export class ScrcpySession {
   }
 
   constructor(adb: Adb, fetchBinary?: FetchBinary, startScrcpy?: StartScrcpy) {
-    this._service = new AdbScrcpyService(adb, fetchBinary, startScrcpy)
+    this._service = new AdbScrcpyService(adb, fetchBinary, startScrcpy ?? startScrcpyReal)
     this._service.onStateChange((s) => {
       this._stateCallbacks.forEach((cb) => cb(s))
     })
