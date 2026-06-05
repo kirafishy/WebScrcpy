@@ -82,4 +82,4 @@ Key design patterns:
 - `docs/licensing.md` — AGPLv3 + Commercial license strategy
 - `docs/decisions/` — Architecture Decision Records
 - `docs/plans/` — implementation plans
-- `docs/HANDOFF.md` — agent handoff state and next tasks
+- `HANDOFF.md` — 最新 agent 交接状态和下一步任务
