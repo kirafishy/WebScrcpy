@@ -1,4 +1,4 @@
-import { Wifi } from 'lucide-react'
+import { Wifi, Unlink } from 'lucide-react'
 import type { ConnectionState, DeviceInfo } from '../adb/types'
 import type { ScrcpyStartOptions } from '../scrcpy/types'
 // 注意：ScrcpyStartOptions.bitRate 单位为 bps
@@ -28,27 +28,25 @@ export function DeviceCard({ info, state, onDisconnect, onStartMirror, options, 
     <article className={`device-card${active ? ' device-card--active' : ''}`}>
       <div className="device-card-header">
         <span className="device-card-online-dot" aria-hidden="true" />
-        <span className="device-card-model">{info.model}</span>
+        <span className="device-card-model" title={info.model}>{info.model}</span>
+        {wifi && <Wifi size={12} className="device-card-wifi-icon" aria-hidden="true" />}
         {badge && <span className={`device-badge ${badge.cls}`}>{badge.label}</span>}
+        <button
+          type="button"
+          className="device-card-disconnect-btn"
+          onClick={onDisconnect}
+          title="断开连接"
+          aria-label="断开连接"
+        >
+          <Unlink size={13} aria-hidden="true" />
+          <span className="device-card-disconnect-text">断开</span>
+        </button>
       </div>
-      <div className="device-card-meta">
-        <span>{info.serial}</span>
-        <span className="device-card-sep">·</span>
-        <span>Android {info.androidVersion}</span>
-        {wifi && (
-          <>
-            <span className="device-card-sep">·</span>
-            <Wifi size={12} aria-hidden="true" />
-            <span>WiFi</span>
-          </>
-        )}
-      </div>
-      <div className="device-card-actions">
-        {state === 'connected' && onStartMirror && (
+      {state === 'connected' && onStartMirror && (
+        <div className="device-card-actions">
           <button type="button" onClick={onStartMirror} className="btn-mirror">开始投屏</button>
-        )}
-        <button type="button" onClick={onDisconnect} className="btn-disconnect">断开</button>
-      </div>
+        </div>
+      )}
       {active && options && (
         <div className="device-card-params">
           <div className="device-card-param">

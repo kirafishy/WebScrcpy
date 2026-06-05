@@ -8,6 +8,7 @@ import {
   Settings,
   VolumeX,
   Volume2,
+  MessageSquare,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTheme } from './hooks/useTheme'
@@ -23,7 +24,6 @@ import { MirrorOptions } from './components/MirrorOptions'
 import { MirrorToolbar } from './components/MirrorToolbar'
 import { MirrorView } from './components/MirrorView'
 import { AppLayout } from './components/AppLayout'
-import { Tabs } from './components/Tabs'
 import { FileTree } from './components/FileTree'
 import { KeymapEditor } from './components/KeymapEditor'
 import { KeymapOverlay } from './components/KeymapOverlay'
@@ -93,6 +93,7 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
   const [clipboardSync, setClipboardSync] = useState(true)
   const clipboardSyncRef = useRef(true)
   const [rightTab, setRightTab] = useState('files')
+  const [rightOpen, setRightOpen] = useState(true)
   const [keymapScheme, setKeymapScheme] = useState<KeymapScheme>({ id: 'default', name: '默认', controls: [] })
   const [keymapMode, setKeymapMode] = useState(false)
   const [showKeymapOverlay, setShowKeymapOverlay] = useState(true)
@@ -116,6 +117,17 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
   const lastMirrorParams = useRef<{ serial: string; options: Required<ScrcpyStartOptions> } | null>(null)
   // 惰性创建 ConfigStore（测试可注入 mock）
   const configStoreRef = useRef<ConfigStore | null>(configStore ?? null)
+
+  useEffect(() => {
+    const handleScroll = (e: Event) => {
+      const target = e.target as HTMLElement;
+      if (target && target.scrollTop > 0) {
+        console.log(`[WebScrcpy Debug] 滚动被触发: className="${target.className || ''}" id="${target.id || ''}", scrollTop=${target.scrollTop}, scrollHeight=${target.scrollHeight}`);
+      }
+    };
+    window.addEventListener('scroll', handleScroll, true);
+    return () => window.removeEventListener('scroll', handleScroll, true);
+  }, []);
   function getConfigStore(): ConfigStore {
     if (!configStoreRef.current) {
       configStoreRef.current = createConfigStore()
@@ -151,6 +163,10 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
     try {
       const connection = await deviceTransport.requestDevice()
       const info = await connection.getDeviceInfo()
+      const existing = devices.get(info.serial)
+      if (existing) {
+        await existing.connection.disconnect().catch((error) => console.warn('[断开旧连接失败]', error))
+      }
       setDevices((prev) => {
         const next = new Map(prev)
         next.set(info.serial, { info, state: 'connected', connection })
@@ -254,19 +270,24 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
       },
     )
 
-    // 等 canvas ref 挂载后再 start
-    requestAnimationFrame(() => {
-      if (!canvasRef.current) {
-        setMirrorError('Canvas 未挂载')
+    // 递归重试检测 Canvas 挂载
+    let retries = 0
+    const tryStart = () => {
+      if (canvasRef.current) {
+        session.start(canvasRef.current, options).catch((error) => {
+          console.error('[投屏失败]', error)
+          setMirrorError(formatError(error))
+          setScrcpyState('error')
+        })
+      } else if (retries < 5) {
+        retries++
+        setTimeout(tryStart, 50)
+      } else {
+        setMirrorError('Canvas 未挂载（重试失败）')
         setScrcpyState('error')
-        return
       }
-      session.start(canvasRef.current, options).catch((error) => {
-        console.error('[投屏失败]', error)
-        setMirrorError(formatError(error))
-        setScrcpyState('error')
-      })
-    })
+    }
+    requestAnimationFrame(tryStart)
   }
 
   async function handleRetry() {
@@ -479,6 +500,10 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
           companionOnline={health?.status === 'online'}
           onConnected={async (connection) => {
             const info = await connection.getDeviceInfo()
+            const existing = devices.get(info.serial)
+            if (existing) {
+              await existing.connection.disconnect().catch((error) => console.warn('[断开旧连接失败]', error))
+            }
             setDevices((prev) => {
               const next = new Map(prev)
               next.set(info.serial, { info, state: 'connected', connection })
@@ -598,69 +623,109 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
       icon={Cable}
       title="连接设备后开始投屏"
       description="通过 WebUSB 连接 Android 设备，WebScrcpy 会自动启动投屏并加载上次参数。"
-      action={
-        <button
-          type="button"
-          className="btn-primary empty-state-primary"
-          onClick={handleConnect}
-          disabled={connecting || !deviceTransport}
-        >
-          <Cable size={16} aria-hidden="true" />
-          {connecting ? '连接中…' : '连接设备并开始投屏'}
-        </button>
-      }
     />
   )
 
+  function handleTabClick(key: string) {
+    if (rightOpen && rightTab === key) {
+      setRightOpen(false)
+    } else {
+      setRightTab(key)
+      setRightOpen(true)
+    }
+  }
+
   const right = (
-    <Tabs
-      active={rightTab}
-      onChange={setRightTab}
-      tabs={[
-        {
-          key: 'files',
-          label: '文件',
-          content: fileService ? (
-            <FileTree service={fileService} rootPath="/sdcard/" />
-          ) : (
-            <EmptyState
-              icon={FolderOpen}
-              title="暂无文件会话"
-              description="连接设备后可浏览 /sdcard/、上传文件或安装 APK。"
-              compact
-            />
-          ),
-        },
-        { key: 'ai', label: 'AI 对话', content: <AiChat /> },
-        {
-          key: 'keymap',
-          label: '按键映射',
-          content: mirrorSerial ? (
-            <div className="keymap-tab">
-              <p className="keymap-hint">
-                {keymapMode ? '映射运行中（按 ~ 退出）' : '编辑模式：拖动画面上的控件调位置，按 ~ 进入映射'}
-              </p>
-              <label className="setting-toggle">
-                <input
-                  type="checkbox"
-                  checked={showKeymapOverlay}
-                  onChange={(e) => setShowKeymapOverlay(e.target.checked)}
+    <div className="right-layout-container">
+      {rightOpen && (
+        <div className="right-panel-body">
+          <div className="right-panel-header">
+            <h3>{rightTab === 'files' ? '文件浏览器' : rightTab === 'ai' ? 'AI 助手' : '按键映射'}</h3>
+            <button
+              type="button"
+              className="app-layout-toggle app-layout-toggle--right-inside"
+              onClick={() => setRightOpen(false)}
+              title="折叠右栏"
+              aria-label="折叠右栏"
+            >
+              <PanelCollapseIcon side="right" />
+            </button>
+          </div>
+          <div className={`right-panel-content${rightTab === 'ai' ? ' right-panel-content--ai' : ''}`}>
+            {rightTab === 'files' && (
+              fileService ? (
+                <FileTree service={fileService} rootPath="/sdcard/" />
+              ) : (
+                <EmptyState
+                  icon={FolderOpen}
+                  title="暂无文件会话"
+                  description="连接设备后可浏览 /sdcard/、上传文件或安装 APK。"
+                  compact
                 />
-                按钮显示（画面上显示映射控件标记）
-              </label>
-              <KeymapEditor scheme={keymapScheme} onChange={handleKeymapChange} />
-            </div>
-          ) : (
-            <EmptyState
-              icon={Keyboard}
-              title="等待投屏画面"
-              description="开始投屏后，在画面上拖动控件位置并按 ~ 进入映射模式。"
-              compact
-            />
-          ),
-        },
-      ]}
-    />
+              )
+            )}
+            {rightTab === 'ai' && <AiChat />}
+            {rightTab === 'keymap' && (
+              mirrorSerial ? (
+                <div className="keymap-tab">
+                  <p className="keymap-hint">
+                    {keymapMode ? '映射运行中（按 ~ 退出）' : '编辑模式：拖动画面上的控件调位置，按 ~ 进入映射'}
+                  </p>
+                  <label className="setting-toggle">
+                    <input
+                      type="checkbox"
+                      checked={showKeymapOverlay}
+                      onChange={(e) => setShowKeymapOverlay(e.target.checked)}
+                    />
+                    按钮显示（画面上显示映射控件标记）
+                  </label>
+                  <KeymapEditor scheme={keymapScheme} onChange={handleKeymapChange} />
+                </div>
+              ) : (
+                <EmptyState
+                  icon={Keyboard}
+                  title="等待投屏画面"
+                  description="开始投屏后，在画面上拖动控件位置并按 ~ 进入映射模式。"
+                  compact
+                />
+              )
+            )}
+          </div>
+        </div>
+      )}
+      <div className="right-activity-bar" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={rightOpen && rightTab === 'files'}
+          className={`activity-bar-item${rightOpen && rightTab === 'files' ? ' activity-bar-item--active' : ''}`}
+          onClick={() => handleTabClick('files')}
+          title="文件浏览器"
+        >
+          <FolderOpen size={20} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={rightOpen && rightTab === 'ai'}
+          className={`activity-bar-item${rightOpen && rightTab === 'ai' ? ' activity-bar-item--active' : ''}`}
+          onClick={() => handleTabClick('ai')}
+          title="AI 助手"
+        >
+          <MessageSquare size={20} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={rightOpen && rightTab === 'keymap'}
+          className={`activity-bar-item${rightOpen && rightTab === 'keymap' ? ' activity-bar-item--active' : ''}`}
+          onClick={() => handleTabClick('keymap')}
+          title="按键映射"
+        >
+          <Keyboard size={20} aria-hidden="true" />
+        </button>
+      </div>
+    </div>
   )
 
   return (
@@ -671,6 +736,8 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
       left={left}
       center={center}
       right={right}
+      rightOpen={rightOpen}
+      onRightOpenChange={setRightOpen}
     />
   )
 }
@@ -695,4 +762,15 @@ function formatError(error: unknown): string {
   } catch {
     return String(error)
   }
+}
+
+function PanelCollapseIcon({ side }: { side: 'left' | 'right' }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"
+      fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+      <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
+      <line x1="9" y1="3" x2="9" y2="21" opacity={side === 'left' ? '1' : '0.3'} />
+      <line x1="15" y1="3" x2="15" y2="21" opacity={side === 'right' ? '1' : '0.3'} />
+    </svg>
+  )
 }

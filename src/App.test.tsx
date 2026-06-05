@@ -33,9 +33,9 @@ describe('App', () => {
     render(<App />)
 
     expect(screen.getByRole('heading', { name: 'WebScrcpy' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '主题模式：跟随' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '当前主题：跟随系统。点击切换主题。' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '检查 Companion' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: '文件' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: '文件浏览器' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '连接设备后开始投屏' })).toBeInTheDocument()
   })
 
@@ -44,7 +44,7 @@ describe('App', () => {
     const requestDevice = vi.fn()
     render(<App deviceTransport={{ requestDevice }} />)
 
-    await user.click(screen.getByRole('button', { name: '连接设备并开始投屏' }))
+    await user.click(screen.getByRole('button', { name: '连接设备' }))
 
     expect(requestDevice).toHaveBeenCalledOnce()
   })
@@ -74,18 +74,18 @@ describe('App', () => {
     expect(layout).toHaveAttribute('data-theme-mode', 'follow')
     expect(layout).toHaveAttribute('data-theme', 'light')
 
-    await user.click(screen.getByRole('button', { name: '主题模式：跟随' }))
-    expect(screen.getByRole('button', { name: '主题模式：白天' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '当前主题：跟随系统。点击切换主题。' }))
+    expect(screen.getByRole('button', { name: '当前主题：白天。点击切换主题。' })).toBeInTheDocument()
     expect(layout).toHaveAttribute('data-theme-mode', 'light')
     expect(layout).toHaveAttribute('data-theme', 'light')
 
-    await user.click(screen.getByRole('button', { name: '主题模式：白天' }))
-    expect(screen.getByRole('button', { name: '主题模式：黑夜' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '当前主题：白天。点击切换主题。' }))
+    expect(screen.getByRole('button', { name: '当前主题：黑夜。点击切换主题。' })).toBeInTheDocument()
     expect(layout).toHaveAttribute('data-theme-mode', 'dark')
     expect(layout).toHaveAttribute('data-theme', 'dark')
 
-    await user.click(screen.getByRole('button', { name: '主题模式：黑夜' }))
-    expect(screen.getByRole('button', { name: '主题模式：跟随' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '当前主题：黑夜。点击切换主题。' }))
+    expect(screen.getByRole('button', { name: '当前主题：跟随系统。点击切换主题。' })).toBeInTheDocument()
     expect(layout).toHaveAttribute('data-theme-mode', 'follow')
     expect(layout).toHaveAttribute('data-theme', 'light')
   })

@@ -19,12 +19,32 @@ interface AppLayoutProps {
   left: ReactNode
   center: ReactNode
   right: ReactNode
+  rightOpen?: boolean
+  onRightOpenChange?: (open: boolean) => void
 }
 
 /** 三栏布局：左=设备/选项，中=投屏，右=标签页。左右栏可折叠，小屏变 overlay drawer。 */
-export function AppLayout({ brandRow, themeMode, resolvedTheme, left, center, right }: AppLayoutProps) {
+export function AppLayout({
+  brandRow,
+  themeMode,
+  resolvedTheme,
+  left,
+  center,
+  right,
+  rightOpen: controlledRightOpen,
+  onRightOpenChange
+}: AppLayoutProps) {
   const [leftOpen, setLeftOpen] = useState(true)
-  const [rightOpen, setRightOpen] = useState(true)
+  const [localRightOpen, setLocalRightOpen] = useState(true)
+
+  const isRightOpen = controlledRightOpen !== undefined ? controlledRightOpen : localRightOpen
+  const toggleRightOpen = (val: boolean) => {
+    if (onRightOpenChange) {
+      onRightOpenChange(val)
+    } else {
+      setLocalRightOpen(val)
+    }
+  }
 
   return (
     <div
@@ -33,7 +53,7 @@ export function AppLayout({ brandRow, themeMode, resolvedTheme, left, center, ri
       data-theme-mode={themeMode}
       data-theme={resolvedTheme}
       data-left={leftOpen ? 'open' : 'closed'}
-      data-right={rightOpen ? 'open' : 'closed'}
+      data-right={isRightOpen ? 'open' : 'closed'}
     >
       {/* 左栏 */}
       <aside className="app-layout-left">
@@ -56,24 +76,26 @@ export function AppLayout({ brandRow, themeMode, resolvedTheme, left, center, ri
           </button>
         )}
         {center}
-        {!rightOpen && (
+        {!isRightOpen && (
           <button type="button" className="app-layout-toggle app-layout-toggle--right-outside"
-            onClick={() => setRightOpen(true)} aria-label="展开右栏">
+            onClick={() => toggleRightOpen(true)} aria-label="展开右栏">
             <PanelCollapseIcon side="left" />
           </button>
         )}
         {/* 小屏 overlay 遮罩 */}
         {leftOpen && <div className="app-layout-left-scrim" style={{ display: 'none' }} onClick={() => setLeftOpen(false)} />}
-        {rightOpen && <div className="app-layout-right-scrim" style={{ display: 'none' }} onClick={() => setRightOpen(false)} />}
+        {isRightOpen && <div className="app-layout-right-scrim" style={{ display: 'none' }} onClick={() => toggleRightOpen(false)} />}
       </section>
 
       {/* 右栏 */}
       <aside className="app-layout-right">
-        <button type="button" className="app-layout-toggle app-layout-toggle--right-inside"
-          onClick={() => setRightOpen(false)} aria-label="折叠右栏">
-          <PanelCollapseIcon side="right" />
-        </button>
-        <div className="app-layout-panel-body">{right}</div>
+        {/* 垂直 Collapse Handle：仅作视觉分界线，不响应点击折叠 */}
+        {isRightOpen && (
+          <div className="app-layout-right-handle">
+            <div className="handle-bar" />
+          </div>
+        )}
+        {right}
       </aside>
     </div>
   )

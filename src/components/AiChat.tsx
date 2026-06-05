@@ -1,4 +1,4 @@
-import { Bot, Send, Settings, User } from 'lucide-react'
+import { Bot, Send, Settings, User, Square } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 interface Message { role: 'user' | 'assistant'; content: string; time?: string }
@@ -21,9 +21,14 @@ export function AiChat() {
   const [loading, setLoading] = useState(false)
   const [modelsError, setModelsError] = useState<string | null>(null)
   const abortRef = useRef<AbortController | null>(null)
-  const messagesEndRef = useRef<HTMLDivElement>(null)
+  const messagesRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages])
+  useEffect(() => {
+    messagesRef.current?.scrollTo({
+      top: messagesRef.current.scrollHeight,
+      behavior: 'smooth'
+    })
+  }, [messages])
 
   async function fetchModels() {
     if (!apiKey) return
@@ -128,7 +133,7 @@ export function AiChat() {
 
   return (
     <div className="ai-chat">
-      <div className="ai-messages">
+      <div className="ai-messages" ref={messagesRef}>
         {messages.length === 0 && <p className="center-placeholder">开始对话…</p>}
         {messages.map((m, i) => (
           <div key={i} className={`ai-bubble-row ai-bubble-row--${m.role}`}>
@@ -149,7 +154,6 @@ export function AiChat() {
             )}
           </div>
         ))}
-        <div ref={messagesEndRef} />
       </div>
       <div className="ai-input-row">
         <textarea className="ai-input" value={input}
@@ -158,9 +162,11 @@ export function AiChat() {
           placeholder="输入问题，按 Ctrl+Enter 发送" rows={2} disabled={loading} />
         <div className="ai-actions">
           {loading
-            ? <button type="button" className="ai-send-btn" onClick={() => abortRef.current?.abort()}>停止</button>
-            : <button type="button" className="ai-send-btn" onClick={send} disabled={!input.trim()}>
-                <Send size={14} aria-hidden="true" /> 发送
+            ? <button type="button" className="ai-send-btn" onClick={() => abortRef.current?.abort()} title="停止" aria-label="停止">
+                <Square size={12} fill="currentColor" aria-hidden="true" />
+              </button>
+            : <button type="button" className="ai-send-btn" onClick={send} disabled={!input.trim()} title="发送" aria-label="发送">
+                <Send size={14} aria-hidden="true" />
               </button>}
           <button type="button" className="ai-settings-btn" onClick={() => setShowSettings(true)} title="设置" aria-label="AI 设置">
             <Settings size={16} aria-hidden="true" />
