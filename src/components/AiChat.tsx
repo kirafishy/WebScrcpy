@@ -1,9 +1,13 @@
+import { Bot, Send, Settings, User } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-interface Message { role: 'user' | 'assistant'; content: string }
+interface Message { role: 'user' | 'assistant'; content: string; time?: string }
 
-function isAnthropicUrl(url: string) {
-  return url.includes('anthropic.com')
+function isAnthropicUrl(url: string) { return url.includes('anthropic.com') }
+
+function nowHHMM() {
+  const d = new Date()
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
 export function AiChat() {
@@ -19,30 +23,22 @@ export function AiChat() {
   const abortRef = useRef<AbortController | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages])
+  useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages])
 
   async function fetchModels() {
     if (!apiKey) return
     setModelsError(null)
     try {
       const headers: Record<string, string> = { 'content-type': 'application/json' }
-      if (isAnthropicUrl(baseUrl)) {
-        headers['x-api-key'] = apiKey
-        headers['anthropic-version'] = '2023-06-01'
-      } else {
-        headers['authorization'] = `Bearer ${apiKey}`
-      }
+      if (isAnthropicUrl(baseUrl)) { headers['x-api-key'] = apiKey; headers['anthropic-version'] = '2023-06-01' }
+      else headers['authorization'] = `Bearer ${apiKey}`
       const res = await fetch(`${baseUrl.replace(/\/$/, '')}/models`, { headers })
       if (!res.ok) throw new Error(`${res.status}`)
       const data = await res.json()
       const list: string[] = (data.data ?? []).map((m: { id: string }) => m.id).filter(Boolean)
       setModels(list)
       if (!model && list.length) setModel(list[0])
-    } catch (e) {
-      setModelsError(`获取模型列表失败: ${e instanceof Error ? e.message : String(e)}`)
-    }
+    } catch (e) { setModelsError(`获取模型列表失败: ${e instanceof Error ? e.message : String(e)}`) }
   }
 
   function saveSettings() {
@@ -54,46 +50,35 @@ export function AiChat() {
 
   async function send() {
     if (!input.trim() || !apiKey || loading) return
-    const userMsg: Message = { role: 'user', content: input.trim() }
+    const userMsg: Message = { role: 'user', content: input.trim(), time: nowHHMM() }
     const history = [...messages, userMsg]
-    setMessages([...history, { role: 'assistant', content: '' }])
+    setMessages([...history, { role: 'assistant', content: '', time: nowHHMM() }])
     setInput('')
     setLoading(true)
     const abort = new AbortController()
     abortRef.current = abort
-
     try {
       const isAnthropic = isAnthropicUrl(baseUrl)
       const url = `${baseUrl.replace(/\/$/, '')}/${isAnthropic ? 'messages' : 'chat/completions'}`
       const headers: Record<string, string> = { 'content-type': 'application/json' }
-      if (isAnthropic) {
-        headers['x-api-key'] = apiKey
-        headers['anthropic-version'] = '2023-06-01'
-      } else {
-        headers['authorization'] = `Bearer ${apiKey}`
-      }
-
+      if (isAnthropic) { headers['x-api-key'] = apiKey; headers['anthropic-version'] = '2023-06-01' }
+      else headers['authorization'] = `Bearer ${apiKey}`
       const body = isAnthropic
-        ? { model: model || 'claude-haiku-4-5-20251001', max_tokens: 2048, stream: true, messages: history }
-        : { model: model || 'gpt-3.5-turbo', max_tokens: 2048, stream: true, messages: history }
-
+        ? { model: model || 'claude-haiku-4-5-20251001', max_tokens: 2048, stream: true, messages: history.map(({ role, content }) => ({ role, content })) }
+        : { model: model || 'gpt-3.5-turbo', max_tokens: 2048, stream: true, messages: history.map(({ role, content }) => ({ role, content })) }
       const res = await fetch(url, { method: 'POST', headers, signal: abort.signal, body: JSON.stringify(body) })
       if (!res.ok) throw new Error(`API 错误 ${res.status}: ${await res.text()}`)
-
       const reader = res.body!.getReader()
       const dec = new TextDecoder()
       let buf = ''
-
       while (true) {
         const { done, value } = await reader.read()
         if (done) break
         buf += dec.decode(value, { stream: true })
-        const lines = buf.split('\n')
-        buf = lines.pop() ?? ''
+        const lines = buf.split('\n'); buf = lines.pop() ?? ''
         for (const line of lines) {
           if (!line.startsWith('data: ')) continue
-          const data = line.slice(6)
-          if (data === '[DONE]') continue
+          const data = line.slice(6); if (data === '[DONE]') continue
           try {
             const evt = JSON.parse(data)
             let text = ''
@@ -111,13 +96,10 @@ export function AiChat() {
       if ((e as Error).name === 'AbortError') return
       setMessages(prev => {
         const next = [...prev]
-        next[next.length - 1] = { role: 'assistant', content: `错误：${e instanceof Error ? e.message : String(e)}` }
+        next[next.length - 1] = { ...next[next.length - 1], content: `错误：${e instanceof Error ? e.message : String(e)}` }
         return next
       })
-    } finally {
-      setLoading(false)
-      abortRef.current = null
-    }
+    } finally { setLoading(false); abortRef.current = null }
   }
 
   if (showSettings) {
@@ -136,8 +118,7 @@ export function AiChat() {
             ? <select value={model} onChange={e => { setModel(e.target.value); localStorage.setItem('ai-model', e.target.value) }}>
                 {models.map(m => <option key={m} value={m}>{m}</option>)}
               </select>
-            : <input className="ai-key-input" value={model} onChange={e => setModel(e.target.value)} placeholder="模型名称（如 claude-haiku-4-5-20251001）" />
-          }
+            : <input className="ai-key-input" value={model} onChange={e => setModel(e.target.value)} placeholder="模型名称" />}
         </div>
         {modelsError && <p className="wifi-error">{modelsError}</p>}
         <button type="button" onClick={saveSettings} disabled={!apiKey}>保存</button>
@@ -150,22 +131,40 @@ export function AiChat() {
       <div className="ai-messages">
         {messages.length === 0 && <p className="center-placeholder">开始对话…</p>}
         {messages.map((m, i) => (
-          <div key={i} className={`ai-message ai-message--${m.role}`}>
-            <span className="ai-message-role">{m.role === 'user' ? '你' : 'AI'}</span>
-            <pre className="ai-message-content">{m.content || '…'}</pre>
+          <div key={i} className={`ai-bubble-row ai-bubble-row--${m.role}`}>
+            {m.role === 'assistant' && (
+              <span className="ai-avatar"><Bot size={16} aria-hidden="true" /></span>
+            )}
+            <div className="ai-bubble-wrap">
+              <div className={`ai-bubble ai-bubble--${m.role}`}>
+                {m.content || (m.role === 'assistant' && loading ? '…' : '')}
+              </div>
+              <div className="ai-bubble-meta">
+                {m.time}
+                {m.role === 'user' && <span className="ai-sent-mark">✓</span>}
+              </div>
+            </div>
+            {m.role === 'user' && (
+              <span className="ai-avatar ai-avatar--user"><User size={14} aria-hidden="true" /></span>
+            )}
           </div>
         ))}
         <div ref={messagesEndRef} />
       </div>
       <div className="ai-input-row">
-        <textarea className="ai-input" value={input} onChange={e => setInput(e.target.value)}
-          onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send() } }}
-          placeholder="发消息… (Enter 发送，Shift+Enter 换行)" rows={2} disabled={loading} />
+        <textarea className="ai-input" value={input}
+          onChange={e => setInput(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); void send() } }}
+          placeholder="输入问题，按 Ctrl+Enter 发送" rows={2} disabled={loading} />
         <div className="ai-actions">
           {loading
-            ? <button type="button" onClick={() => abortRef.current?.abort()}>停止</button>
-            : <button type="button" onClick={send} disabled={!input.trim()}>发送</button>}
-          <button type="button" className="ai-key-btn" onClick={() => setShowSettings(true)} title="设置">⚙️</button>
+            ? <button type="button" className="ai-send-btn" onClick={() => abortRef.current?.abort()}>停止</button>
+            : <button type="button" className="ai-send-btn" onClick={send} disabled={!input.trim()}>
+                <Send size={14} aria-hidden="true" /> 发送
+              </button>}
+          <button type="button" className="ai-settings-btn" onClick={() => setShowSettings(true)} title="设置" aria-label="AI 设置">
+            <Settings size={16} aria-hidden="true" />
+          </button>
         </div>
       </div>
     </div>

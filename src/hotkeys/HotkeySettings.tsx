@@ -1,17 +1,16 @@
+import { Camera, Mic, RotateCw, Video } from 'lucide-react'
 import { useState } from 'react'
 import type { HotkeyConfig } from './types'
 
-const LABELS: Record<keyof HotkeyConfig, string> = {
-  screenshot: '截图',
-  toggleRecord: '录屏开关',
-  rotate: '旋转屏幕',
-  toggleMute: '静音开关',
-}
+const ROWS: { key: keyof HotkeyConfig; label: string; Icon: typeof Camera }[] = [
+  { key: 'screenshot',   label: '截图',   Icon: Camera },
+  { key: 'toggleRecord', label: '录屏开关', Icon: Video },
+  { key: 'rotate',       label: '旋转屏幕', Icon: RotateCw },
+  { key: 'toggleMute',   label: '静音开关', Icon: Mic },
+]
 
 export function HotkeySettings({
-  hotkeys,
-  onChange,
-  onRecordingChange,
+  hotkeys, onChange, onRecordingChange,
 }: {
   hotkeys: HotkeyConfig
   onChange: (h: HotkeyConfig) => void
@@ -34,15 +33,16 @@ export function HotkeySettings({
 
   return (
     <div className="hotkey-settings" onKeyDown={handleKeyDown} tabIndex={-1}>
-      {(Object.keys(LABELS) as Array<keyof HotkeyConfig>).map((key) => (
+      {ROWS.map(({ key, label, Icon }) => (
         <div key={key} className="hotkey-row">
-          <span>{LABELS[key]}</span>
+          <Icon size={14} aria-hidden="true" className="hotkey-icon" />
+          <span className="hotkey-label">{label}</span>
           <button
             type="button"
             className={`hotkey-btn${recording === key ? ' hotkey-btn--recording' : ''}`}
             onClick={() => setRec(key)}
           >
-            {recording === key ? '按下新按键…' : hotkeys[key]}
+            {recording === key ? '按下…' : hotkeys[key]}
           </button>
         </div>
       ))}

@@ -1,6 +1,18 @@
-import { MonitorSmartphone } from 'lucide-react'
+import {
+  Cable,
+  FolderOpen,
+  Fullscreen,
+  Keyboard,
+  Monitor,
+  MonitorSmartphone,
+  Settings,
+  VolumeX,
+  Volume2,
+} from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { RefObject } from 'react'
+import { useTheme } from './hooks/useTheme'
+import { ThemeSwitch } from './components/ThemeSwitch'
+import type { ReactNode, RefObject } from 'react'
 import type { Adb } from '@yume-chan/adb'
 import type { AdbConnection, AdbTransportService } from './adb/transport'
 import type { ConnectionState, DeviceError, DeviceInfo } from './adb/types'
@@ -43,7 +55,31 @@ interface DeviceEntry {
   connection: AdbConnection
 }
 
+interface EmptyStateProps {
+  icon: typeof Cable
+  title: string
+  description: string
+  action?: ReactNode
+  compact?: boolean
+}
+
+function EmptyState({ icon: Icon, title, description, action, compact }: EmptyStateProps) {
+  return (
+    <section className={`empty-state${compact ? ' empty-state--compact' : ''}`}>
+      <span className="empty-state-icon" aria-hidden="true">
+        <Icon size={compact ? 18 : 26} />
+      </span>
+      <div className="empty-state-copy">
+        <h2>{title}</h2>
+        <p>{description}</p>
+      </div>
+      {action && <div className="empty-state-actions">{action}</div>}
+    </section>
+  )
+}
+
 export function App({ checkHealth = checkCompanionHealth, deviceTransport, configStore }: AppProps) {
+  const { mode: themeMode, resolvedTheme, cycleTheme } = useTheme()
   const [health, setHealth] = useState<CompanionHealthStatus | null>(null)
   const [checking, setChecking] = useState(false)
   const [devices, setDevices] = useState<Map<string, DeviceEntry>>(new Map())
@@ -425,15 +461,19 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
     />
   )
 
+  const brandRow = (
+    <>
+      <MonitorSmartphone aria-hidden="true" size={22} color="var(--primary)" />
+      <h1 className="app-layout-brand-title">WebScrcpy</h1>
+      <ThemeSwitch mode={themeMode} onCycle={cycleTheme} />
+    </>
+  )
+
   const left = (
     <div className="panel-left">
-      <div className="hero-title">
-        <MonitorSmartphone aria-hidden="true" size={28} />
-        <h1>WebScrcpy</h1>
-      </div>
-
       <section className="device-section" aria-label="设备连接">
         <h2>设备</h2>
+        {/* 连接设备：全宽蓝色按钮 */}
         <DevicePicker onConnect={handleConnect} connecting={connecting} error={deviceError} />
         <WifiConnect
           companionOnline={health?.status === 'online'}
@@ -463,6 +503,8 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
               <DeviceCard
                 info={entry.info}
                 state={entry.state}
+                active={serial === mirrorSerial}
+                options={serial === mirrorSerial ? getDeviceOptions(serial) : undefined}
                 onDisconnect={() => handleDisconnect(serial)}
               />
               {entry.state === 'connected' && (
@@ -477,7 +519,7 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
       </section>
 
       <section className="settings-section" aria-label="设置">
-        <h2>设置</h2>
+        <h2><Settings size={14} aria-hidden="true" /> 设置</h2>
         <label className="setting-toggle">
           <input type="checkbox" checked={clipboardSync} onChange={handleToggleClipboardSync} />
           剪贴板同步（设备↔电脑）
@@ -486,11 +528,15 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
         <HotkeySettings hotkeys={hotkeys} onChange={setHotkeys} onRecordingChange={setHotkeyRecording} />
       </section>
 
-      <section className="companion-status" aria-label="Companion 状态">
-        <h2>Companion</h2>
-        <p>{healthMessage(health)}</p>
-        <button type="button" onClick={handleCheckCompanion} disabled={checking}>
-          {checking ? '检查中' : '检查 Companion'}
+      <section className="companion-section" aria-label="Companion 状态">
+        <h2>
+          <Monitor size={14} aria-hidden="true" />
+          Companion
+          <span className={`companion-dot${health?.status === 'online' ? ' companion-dot--online' : ''}`} aria-hidden="true" />
+        </h2>
+        <p className="companion-text">{healthMessage(health)}</p>
+        <button type="button" className="btn-secondary" onClick={handleCheckCompanion} disabled={checking}>
+          {checking ? '检查中…' : '检查 Companion'}
         </button>
       </section>
 
@@ -499,10 +545,10 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
           <h2>投屏控制</h2>
           <div className="mirror-controls-btns">
             <button type="button" onClick={handleFullscreen} className="btn-fullscreen">
-              全屏
+              <Fullscreen size={15} aria-hidden="true" /> 全屏
             </button>
             <button type="button" onClick={handleToggleMute} className="btn-mute">
-              {muted ? '取消静音' : '静音'}
+              {muted ? <><Volume2 size={15} aria-hidden="true" /> 取消静音</> : <><VolumeX size={15} aria-hidden="true" /> 静音</>}
             </button>
           </div>
         </section>
@@ -548,7 +594,22 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
       canvasRef={canvasRef}
     />
   ) : (
-    <p className="center-placeholder">连接设备后自动开始投屏</p>
+    <EmptyState
+      icon={Cable}
+      title="连接设备后开始投屏"
+      description="通过 WebUSB 连接 Android 设备，WebScrcpy 会自动启动投屏并加载上次参数。"
+      action={
+        <button
+          type="button"
+          className="btn-primary empty-state-primary"
+          onClick={handleConnect}
+          disabled={connecting || !deviceTransport}
+        >
+          <Cable size={16} aria-hidden="true" />
+          {connecting ? '连接中…' : '连接设备并开始投屏'}
+        </button>
+      }
+    />
   )
 
   const right = (
@@ -562,14 +623,19 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
           content: fileService ? (
             <FileTree service={fileService} rootPath="/sdcard/" />
           ) : (
-            <p className="center-placeholder">连接设备后显示文件管理</p>
+            <EmptyState
+              icon={FolderOpen}
+              title="暂无文件会话"
+              description="连接设备后可浏览 /sdcard/、上传文件或安装 APK。"
+              compact
+            />
           ),
         },
         { key: 'ai', label: 'AI 对话', content: <AiChat /> },
         {
           key: 'keymap',
           label: '按键映射',
-          content: (
+          content: mirrorSerial ? (
             <div className="keymap-tab">
               <p className="keymap-hint">
                 {keymapMode ? '映射运行中（按 ~ 退出）' : '编辑模式：拖动画面上的控件调位置，按 ~ 进入映射'}
@@ -584,13 +650,29 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
               </label>
               <KeymapEditor scheme={keymapScheme} onChange={handleKeymapChange} />
             </div>
+          ) : (
+            <EmptyState
+              icon={Keyboard}
+              title="等待投屏画面"
+              description="开始投屏后，在画面上拖动控件位置并按 ~ 进入映射模式。"
+              compact
+            />
           ),
         },
       ]}
     />
   )
 
-  return <AppLayout left={left} center={center} right={right} />
+  return (
+    <AppLayout
+      brandRow={brandRow}
+      themeMode={themeMode}
+      resolvedTheme={resolvedTheme}
+      left={left}
+      center={center}
+      right={right}
+    />
+  )
 }
 
 function healthMessage(health: CompanionHealthStatus | null) {

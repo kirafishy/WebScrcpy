@@ -1,3 +1,4 @@
+import { CheckCircle, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 export interface ToastItem { id: number; message: string; duration?: number }
@@ -24,7 +25,20 @@ export function ToastContainer() {
   if (!toasts.length) return null
   return (
     <div className="toast-container">
-      {toasts.map((t) => <div key={t.id} className="toast">{t.message}</div>)}
+      {toasts.map((t) => (
+        <div key={t.id} className="toast">
+          <CheckCircle size={16} className="toast-icon" aria-hidden="true" />
+          <span className="toast-message">{t.message}</span>
+          <button
+            type="button"
+            className="toast-close"
+            aria-label="关闭"
+            onClick={() => setToasts((prev) => prev.filter((x) => x.id !== t.id))}
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        </div>
+      ))}
     </div>
   )
 }

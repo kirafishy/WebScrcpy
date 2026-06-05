@@ -1,9 +1,7 @@
 import {
   ArrowLeft,
   Camera,
-  Circle,
-  ClipboardCopy,
-  ClipboardPaste,
+  Clipboard,
   Home,
   LayoutGrid,
   Menu,
@@ -12,6 +10,7 @@ import {
   RotateCw,
   Square,
   Sun,
+  Video,
   Volume1,
   Volume2,
 } from 'lucide-react'
@@ -35,53 +34,44 @@ interface MirrorToolbarProps {
 }
 
 export function MirrorToolbar({
-  onOpenScreen,
-  onCloseScreen,
-  onPower,
-  onVolumeUp,
-  onVolumeDown,
-  onAppSwitch,
-  onHome,
-  onBack,
-  onMenu,
-  onRotate,
-  onScreenshot,
-  onPullClipboard,
-  onPushClipboard,
-  recording,
-  onToggleRecord,
+  onOpenScreen, onCloseScreen, onPower,
+  onVolumeUp, onVolumeDown, onAppSwitch,
+  onHome, onBack, onMenu, onRotate, onScreenshot,
+  onPullClipboard, onPushClipboard,
+  recording, onToggleRecord,
 }: MirrorToolbarProps) {
   const items = [
-    { label: '打开屏幕', icon: Sun, onClick: onOpenScreen },
-    { label: '关闭屏幕', icon: MonitorOff, onClick: onCloseScreen },
-    { label: '电源键', icon: Power, onClick: onPower },
+    { label: '屏幕开', icon: Sun, onClick: onOpenScreen },
+    { label: '屏幕关', icon: MonitorOff, onClick: onCloseScreen },
+    { label: '电源', icon: Power, onClick: onPower },
     { label: '音量+', icon: Volume2, onClick: onVolumeUp },
     { label: '音量-', icon: Volume1, onClick: onVolumeDown },
-    { label: '切换应用', icon: LayoutGrid, onClick: onAppSwitch },
-    { label: 'HOME', icon: Home, onClick: onHome },
-    { label: '后退', icon: ArrowLeft, onClick: onBack },
+    { label: '应用切换', icon: LayoutGrid, onClick: onAppSwitch },
+    { label: '主页', icon: Home, onClick: onHome },
+    { label: '返回', icon: ArrowLeft, onClick: onBack },
     { label: '菜单', icon: Menu, onClick: onMenu },
     { label: '旋转屏幕', icon: RotateCw, onClick: onRotate },
     { label: '截图', icon: Camera, onClick: onScreenshot },
-    ...(onPullClipboard ? [{ label: '拉取设备剪贴板', icon: ClipboardCopy, onClick: onPullClipboard }] : []),
-    ...(onPushClipboard ? [{ label: '推送本机剪贴板', icon: ClipboardPaste, onClick: onPushClipboard }] : []),
+    ...(onPullClipboard || onPushClipboard
+      ? [{ label: '剪贴板', icon: Clipboard, onClick: onPullClipboard ?? onPushClipboard! }]
+      : []),
     ...(onToggleRecord
-      ? [{ label: recording ? '停止录屏' : '开始录屏', icon: recording ? Square : Circle, onClick: onToggleRecord }]
+      ? [{ label: recording ? '停止' : '录制', icon: recording ? Square : Video, onClick: onToggleRecord, danger: true }]
       : []),
   ]
 
   return (
     <div className="mirror-toolbar" role="toolbar" aria-label="设备控制">
-      {items.map(({ label, icon: Icon, onClick }) => (
+      {items.map(({ label, icon: Icon, onClick, danger }) => (
         <button
           key={label}
           type="button"
-          className="mirror-toolbar-btn"
+          className={`mirror-toolbar-btn${danger ? ' mirror-toolbar-btn--danger' : ''}`}
           aria-label={label}
-          title={label}
           onClick={onClick}
         >
-          <Icon size={28} aria-hidden="true" />
+          <Icon size={20} aria-hidden="true" />
+          <span className="mirror-toolbar-label">{label}</span>
         </button>
       ))}
     </div>

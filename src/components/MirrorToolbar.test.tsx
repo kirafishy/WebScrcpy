@@ -23,14 +23,14 @@ function renderToolbar(overrides = {}) {
 
 describe('MirrorToolbar', () => {
   const buttons: Array<[string, keyof ReturnType<typeof Object>]> = [
-    ['打开屏幕', 'onOpenScreen'],
-    ['关闭屏幕', 'onCloseScreen'],
-    ['电源键', 'onPower'],
+    ['屏幕开', 'onOpenScreen'],
+    ['屏幕关', 'onCloseScreen'],
+    ['电源', 'onPower'],
     ['音量+', 'onVolumeUp'],
     ['音量-', 'onVolumeDown'],
-    ['切换应用', 'onAppSwitch'],
-    ['HOME', 'onHome'],
-    ['后退', 'onBack'],
+    ['应用切换', 'onAppSwitch'],
+    ['主页', 'onHome'],
+    ['返回', 'onBack'],
     ['菜单', 'onMenu'],
     ['旋转屏幕', 'onRotate'],
     ['截图', 'onScreenshot'],
