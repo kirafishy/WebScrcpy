@@ -7,11 +7,13 @@ import type { DeviceInfo } from './types'
 class WebUsbAdbConnection implements AdbConnection {
   private _adb: Adb
   private _serial: string
+  private _usbConnection: any
   private _disconnectCallbacks: Array<() => void> = []
 
-  constructor(adb: Adb, serial: string) {
+  constructor(adb: Adb, serial: string, usbConnection: any) {
     this._adb = adb
     this._serial = serial
+    this._usbConnection = usbConnection
     this._adb.disconnected.then(() => {
       this._disconnectCallbacks.forEach((cb) => cb())
     })
@@ -22,7 +24,27 @@ class WebUsbAdbConnection implements AdbConnection {
   }
 
   async getDeviceInfo(): Promise<DeviceInfo> {
-    const model = this._adb.banner.model || '未知型号'
+    let marketName = await this._adb.getProp('ro.product.marketname')
+    if (!marketName) marketName = await this._adb.getProp('ro.product.vendor.marketname')
+    if (!marketName) marketName = await this._adb.getProp('ro.product.odm.marketname')
+    if (!marketName) marketName = await this._adb.getProp('ro.product.model')
+
+    const brand = await this._adb.getProp('ro.product.brand')
+
+    let model = ''
+    if (marketName) {
+      if (brand && !marketName.toLowerCase().startsWith(brand.toLowerCase())) {
+        const formattedBrand = brand.charAt(0).toUpperCase() + brand.slice(1)
+        model = `${formattedBrand} ${marketName}`
+      } else {
+        model = marketName
+      }
+    }
+
+    if (!model) {
+      model = this._adb.banner.model || '未知型号'
+    }
+
     const androidVersion = await this._adb.getProp('ro.build.version.release')
     return {
       serial: this._serial,
@@ -36,7 +58,8 @@ class WebUsbAdbConnection implements AdbConnection {
   }
 
   async disconnect(): Promise<void> {
-    await this._adb.close()
+    await this._adb.close().catch(() => {})
+    await this._usbConnection.close().catch(() => {})
   }
 
   onDisconnect(callback: () => void): void {
@@ -80,6 +103,6 @@ export class WebUsbAdbTransport implements AdbTransportService {
     })
 
     const adb = new Adb(transport)
-    return new WebUsbAdbConnection(adb, device.serial)
+    return new WebUsbAdbConnection(adb, device.serial, connection)
   }
 }

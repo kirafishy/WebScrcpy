@@ -80,10 +80,32 @@ class WifiAdbConnection implements AdbConnection {
   get serial() { return this._serial }
 
   async getDeviceInfo(): Promise<DeviceInfo> {
+    let marketName = await this._adb.getProp('ro.product.marketname')
+    if (!marketName) marketName = await this._adb.getProp('ro.product.vendor.marketname')
+    if (!marketName) marketName = await this._adb.getProp('ro.product.odm.marketname')
+    if (!marketName) marketName = await this._adb.getProp('ro.product.model')
+
+    const brand = await this._adb.getProp('ro.product.brand')
+
+    let model = ''
+    if (marketName) {
+      if (brand && !marketName.toLowerCase().startsWith(brand.toLowerCase())) {
+        const formattedBrand = brand.charAt(0).toUpperCase() + brand.slice(1)
+        model = `${formattedBrand} ${marketName}`
+      } else {
+        model = marketName
+      }
+    }
+
+    if (!model) {
+      model = this._adb.banner.model || '未知型号'
+    }
+
+    const androidVersion = await this._adb.getProp('ro.build.version.release')
     return {
       serial: this._serial,
-      model: this._adb.banner.model || '未知型号',
-      androidVersion: (await this._adb.getProp('ro.build.version.release')) || '未知',
+      model,
+      androidVersion: androidVersion || '未知',
     }
   }
 
