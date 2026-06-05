@@ -55,6 +55,10 @@ textarea {
   font: inherit;
 }
 
+svg.lucide {
+  flex-shrink: 0;
+}
+
 button,
 .tabs-tab,
 .theme-switch,
