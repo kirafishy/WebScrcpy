@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   KEYMAP_DEFAULT_RADIUS,
   KEYMAP_DEFAULT_SENSITIVITY,
@@ -6,6 +6,7 @@ import {
   type KeymapControlType,
   type KeymapScheme,
 } from '../keymap/types'
+import { KEYMAP_PRESETS } from '../keymap/presets'
 
 interface KeymapEditorProps {
   scheme: KeymapScheme
@@ -45,6 +46,20 @@ function controlSummary(c: KeymapControl): string {
 
 export function KeymapEditor({ scheme, onChange }: KeymapEditorProps) {
   const [json, setJson] = useState('')
+  const [recordingId, setRecordingId] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!recordingId) return
+    function onKey(e: KeyboardEvent) {
+      e.preventDefault()
+      if (e.code === 'Escape') { setRecordingId(null); return }
+      updateKey(recordingId!, e.code)
+      setRecordingId(null)
+    }
+    window.addEventListener('keydown', onKey, { capture: true })
+    return () => window.removeEventListener('keydown', onKey, { capture: true })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recordingId])
 
   function add(type: KeymapControlType) {
     onChange({ ...scheme, controls: [...scheme.controls, makeControl(type)] })
@@ -85,6 +100,23 @@ export function KeymapEditor({ scheme, onChange }: KeymapEditorProps) {
         FPS 模式（锁定鼠标，用于视角旋转）
       </label>
 
+      <div className="keymap-editor-presets">
+        <select
+          aria-label="加载预设模板"
+          defaultValue=""
+          onChange={(e) => {
+            const preset = KEYMAP_PRESETS.find((p) => p.id === e.target.value)
+            if (preset) onChange({ ...preset, id: scheme.id, name: scheme.name })
+            e.target.value = ''
+          }}
+        >
+          <option value="" disabled>加载预设模板…</option>
+          {KEYMAP_PRESETS.map((p) => (
+            <option key={p.id} value={p.id}>{p.name}</option>
+          ))}
+        </select>
+      </div>
+
       <div className="keymap-editor-add">
         <button type="button" onClick={() => add('tap')}>
           添加点击
@@ -95,6 +127,9 @@ export function KeymapEditor({ scheme, onChange }: KeymapEditorProps) {
         <button type="button" onClick={() => add('fps')}>
           添加 FPS
         </button>
+        <button type="button" className="keymap-clear-btn" onClick={() => onChange({ ...scheme, controls: [] })}>
+          清空
+        </button>
       </div>
 
       <ul className="keymap-editor-list">
@@ -102,11 +137,13 @@ export function KeymapEditor({ scheme, onChange }: KeymapEditorProps) {
           <li key={c.id} className="keymap-editor-item">
             <span>{controlSummary(c)}</span>
             {c.type === 'tap' && (
-              <input
-                aria-label={`按键 ${c.id}`}
-                value={c.key}
-                onChange={(e) => updateKey(c.id, e.target.value)}
-              />
+              <button
+                type="button"
+                className={`hotkey-btn${recordingId === c.id ? ' hotkey-btn--recording' : ''}`}
+                onClick={() => setRecordingId(c.id)}
+              >
+                {recordingId === c.id ? '按下按键…' : (c.key.replace(/^Key/, '').replace(/^Digit/, '') || '未设置')}
+              </button>
             )}
             <button type="button" onClick={() => remove(c.id)} aria-label={`删除 ${c.id}`}>
               删除

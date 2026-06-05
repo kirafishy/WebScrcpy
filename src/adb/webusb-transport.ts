@@ -66,7 +66,13 @@ export class WebUsbAdbTransport implements AdbTransportService {
       throw new DOMException('未选择设备', 'NotFoundError')
     }
 
-    const connection = await device.connect()
+    // 断开后重连时内部状态可能残留，无条件重试一次
+    let connection
+    try {
+      connection = await device.connect()
+    } catch {
+      connection = await device.connect()
+    }
     const transport = await AdbDaemonTransport.authenticate({
       serial: device.serial,
       connection,

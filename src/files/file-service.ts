@@ -10,8 +10,8 @@ export interface FileEntry {
 
 export interface FileService {
   list(path: string): Promise<FileEntry[]>
-  pull(path: string): Promise<Blob>
-  push(path: string, file: File): Promise<void>
+  pull(path: string, onProgress?: (loaded: number, total: number) => void): Promise<Blob>
+  push(path: string, file: File, onProgress?: (loaded: number, total: number) => void): Promise<void>
   remove(path: string): Promise<void>
   install(apk: File): Promise<string>
 }
@@ -82,17 +82,22 @@ export function createFileService(adb: Adb): FileService {
       }
     },
 
-    async pull(path: string): Promise<Blob> {
+    async pull(path: string, onProgress?: (loaded: number, total: number) => void): Promise<Blob> {
       const sync = await adb.sync()
       try {
         const stream = sync.read(path)
         const chunks: Uint8Array[] = []
+        let loaded = 0
         const reader = stream.getReader()
         try {
           while (true) {
             const { done, value } = await reader.read()
             if (done) break
-            if (value) chunks.push(value)
+            if (value) {
+              chunks.push(value)
+              loaded += value.byteLength
+              onProgress?.(loaded, 0)
+            }
           }
         } finally {
           reader.releaseLock()
@@ -103,13 +108,36 @@ export function createFileService(adb: Adb): FileService {
       }
     },
 
-    async push(path: string, file: File): Promise<void> {
+    async push(path: string, file: File, onProgress?: (loaded: number, total: number) => void): Promise<void> {
       const sync = await adb.sync()
       try {
+        let loaded = 0
+        const total = file.size
+        const source = fileToStream(file)
+        const tracked = new ReadableStream<Uint8Array>({
+          async start(controller) {
+            const reader = source.getReader()
+            try {
+              while (true) {
+                const { done, value } = await reader.read()
+                if (done) { controller.close(); break }
+                if (value) {
+                  loaded += value.byteLength
+                  onProgress?.(loaded, total)
+                  controller.enqueue(value)
+                }
+              }
+            } catch (e) {
+              controller.error(e)
+            } finally {
+              reader.releaseLock()
+            }
+          },
+        })
         await sync.write({
           filename: path,
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          file: fileToStream(file) as any,
+          file: tracked as any,
         })
       } finally {
         await sync.dispose()

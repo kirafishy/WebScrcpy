@@ -1,5 +1,6 @@
 import { MonitorSmartphone } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { RefObject } from 'react'
 import type { Adb } from '@yume-chan/adb'
 import type { AdbConnection, AdbTransportService } from './adb/transport'
 import type { ConnectionState, DeviceError, DeviceInfo } from './adb/types'
@@ -14,12 +15,20 @@ import { Tabs } from './components/Tabs'
 import { FileTree } from './components/FileTree'
 import { KeymapEditor } from './components/KeymapEditor'
 import { KeymapOverlay } from './components/KeymapOverlay'
+import { WifiConnect } from './components/WifiConnect'
+import { AiChat } from './components/AiChat'
+import { GroupView } from './components/GroupView'
+import { GroupController } from './group/GroupController'
 import { KeymapBridge } from './keymap/keymap-bridge'
 import type { KeymapScheme } from './keymap/types'
 import { createFileService } from './files/file-service'
 import { ScrcpySession } from './scrcpy/session'
 import { SCRCPY_DEFAULT_OPTIONS, type ScrcpyStartOptions, type ScrcpyState } from './scrcpy/types'
 import { createConfigStore, type ConfigStore } from './storage/config-store'
+import { DEFAULT_HOTKEYS, type HotkeyConfig } from './hotkeys/types'
+import { useHotkeys } from './hotkeys/useHotkeys'
+import { HotkeySettings } from './hotkeys/HotkeySettings'
+import { showToast } from './components/Toast'
 import './styles.css'
 
 type AppProps = {
@@ -51,7 +60,20 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
   const [keymapScheme, setKeymapScheme] = useState<KeymapScheme>({ id: 'default', name: '默认', controls: [] })
   const [keymapMode, setKeymapMode] = useState(false)
   const [showKeymapOverlay, setShowKeymapOverlay] = useState(true)
+  const [hotkeys, setHotkeys] = useState<HotkeyConfig>(() => {
+    try { return JSON.parse(localStorage.getItem('hotkeys') ?? '') as HotkeyConfig } catch { return DEFAULT_HOTKEYS }
+  })
+  const [hotkeyRecording, setHotkeyRecording] = useState(false)
   const keymapBridgeRef = useRef<KeymapBridge | null>(null)
+  const groupController = useRef(new GroupController())
+  const [groupFocused, setGroupFocused] = useState<string | null>(null)
+  const deviceCanvasRefs = useRef<Map<string, RefObject<HTMLCanvasElement | null>>>(new Map())
+  function getDeviceCanvasRef(serial: string): RefObject<HTMLCanvasElement | null> {
+    if (!deviceCanvasRefs.current.has(serial)) {
+      deviceCanvasRefs.current.set(serial, { current: null })
+    }
+    return deviceCanvasRefs.current.get(serial)!
+  }
   const [deviceOptions, setDeviceOptions] = useState<Map<string, Required<ScrcpyStartOptions>>>(new Map())
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const sessionRef = useRef<ScrcpySession | null>(null)
@@ -180,6 +202,7 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
       }
     })
     sessionRef.current = session
+    groupController.current.add(serial, session)
 
     // 设备剪贴板变化 → 写入浏览器剪贴板（受剪贴板同步开关控制）
     session.onDeviceClipboard((text) => {
@@ -282,6 +305,7 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
     const next = !keymapMode
     setKeymapMode(next)
     session.setKeymapMode(next, keymapScheme.fpsMode ?? false)
+    showToast(next ? '映射模式已开启（~ 退出）' : '映射模式已关闭')
     if (next) {
       const bridge = new KeymapBridge(keymapScheme, session)
       keymapBridgeRef.current = bridge
@@ -303,6 +327,33 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   })
+
+  // 刷新/关闭页面前释放 WebUSB 设备，避免下次连接卡死
+  useEffect(() => {
+    const devicesRef = { current: devices }
+    const onUnload = () => {
+      for (const entry of devicesRef.current.values()) {
+        entry.connection.disconnect().catch(() => {})
+      }
+    }
+    window.addEventListener('beforeunload', onUnload)
+    return () => window.removeEventListener('beforeunload', onUnload)
+  }, [devices])
+
+  // 持久化快捷键配置
+  useEffect(() => { localStorage.setItem('hotkeys', JSON.stringify(hotkeys)) }, [hotkeys])
+
+  // 全局快捷键
+  useHotkeys(
+    hotkeys,
+    {
+      onScreenshot: () => sessionRef.current?.captureScreenshot(),
+      onToggleRecord: handleToggleRecord,
+      onRotate: () => sessionRef.current?.rotateDevice(),
+      onToggleMute: handleToggleMute,
+    },
+    scrcpyState === 'streaming' && !hotkeyRecording,
+  )
 
   // 按键映射方案变更 → 持久化（按设备 serial）
   function handleKeymapChange(scheme: KeymapScheme) {
@@ -384,6 +435,28 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
       <section className="device-section" aria-label="设备连接">
         <h2>设备</h2>
         <DevicePicker onConnect={handleConnect} connecting={connecting} error={deviceError} />
+        <WifiConnect
+          companionOnline={health?.status === 'online'}
+          onConnected={async (connection) => {
+            const info = await connection.getDeviceInfo()
+            setDevices((prev) => {
+              const next = new Map(prev)
+              next.set(info.serial, { info, state: 'connected', connection })
+              return next
+            })
+            connection.onDisconnect(() => {
+              setDevices((prev) => {
+                const next = new Map(prev)
+                next.delete(info.serial)
+                return next
+              })
+            })
+            const saved = await getConfigStore().getDeviceConfig(info.serial).catch(() => null)
+            const options = saved?.options ?? SCRCPY_DEFAULT_OPTIONS
+            if (saved) setOptionsFor(info.serial, saved.options)
+            void handleStartMirror(info.serial, options, connection)
+          }}
+        />
         <div className="device-list">
           {[...devices.entries()].map(([serial, entry]) => (
             <div key={serial} className="device-entry">
@@ -409,6 +482,8 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
           <input type="checkbox" checked={clipboardSync} onChange={handleToggleClipboardSync} />
           剪贴板同步（设备↔电脑）
         </label>
+        <h3 className="settings-subtitle">快捷键</h3>
+        <HotkeySettings hotkeys={hotkeys} onChange={setHotkeys} onRecordingChange={setHotkeyRecording} />
       </section>
 
       <section className="companion-status" aria-label="Companion 状态">
@@ -435,7 +510,20 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
     </div>
   )
 
-  const center = mirrorSerial ? (
+  const deviceEntries = [...devices.entries()]
+  const isMultiDevice = deviceEntries.length > 1
+
+  const center = isMultiDevice ? (
+    <GroupView
+      devices={deviceEntries.map(([serial, entry]) => ({
+        serial,
+        label: entry.info.model,
+        canvasRef: getDeviceCanvasRef(serial),
+      }))}
+      focused={groupFocused}
+      onFocus={setGroupFocused}
+    />
+  ) : mirrorSerial ? (
     <MirrorView
       scrcpyState={scrcpyState}
       error={mirrorError}
@@ -477,7 +565,7 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
             <p className="center-placeholder">连接设备后显示文件管理</p>
           ),
         },
-        { key: 'ai', label: 'AI 对话', content: <p className="center-placeholder">AI 对话（预留）</p> },
+        { key: 'ai', label: 'AI 对话', content: <AiChat /> },
         {
           key: 'keymap',
           label: '按键映射',

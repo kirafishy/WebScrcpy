@@ -12,6 +12,7 @@ type FetchBinary = () => Promise<ReadableStream<Uint8Array>>
 type StartScrcpy = (adb: Adb, binary: ReadableStream<Uint8Array>, options: Required<ScrcpyStartOptions>) => Promise<ScrcpyClientResult>
 
 export class ScrcpySession {
+  private _adb: Adb
   private _service: AdbScrcpyService
   private _renderer = new WebCodecsVideoRenderer()
   private _audioPlayer = new WebCodecsAudioPlayer()
@@ -30,6 +31,7 @@ export class ScrcpySession {
   }
 
   constructor(adb: Adb, fetchBinary?: FetchBinary, startScrcpy?: StartScrcpy) {
+    this._adb = adb
     this._service = new AdbScrcpyService(adb, fetchBinary, startScrcpy ?? startScrcpyReal)
     this._service.onStateChange((s) => {
       this._stateCallbacks.forEach((cb) => cb(s))
@@ -119,9 +121,17 @@ export class ScrcpySession {
     controller.resetVideo()
   }
 
-  /** 旋转设备屏幕 */
-  rotateDevice(): void {
-    this._service.getController()?.rotateDevice()
+  /** 旋转设备屏幕（切换系统旋转方向，对所有 APP 生效） */
+  async rotateDevice(): Promise<void> {
+    try {
+      const cur = await this._adb.createSocketAndWait('shell:settings get system user_rotation').catch(() => '0')
+      const next = ((parseInt(cur.trim()) || 0) + 1) % 4
+      await this._adb.createSocketAndWait('shell:settings put system accelerometer_rotation 0')
+      await this._adb.createSocketAndWait(`shell:settings put system user_rotation ${next}`)
+    } catch {
+      // 降级：回退到 scrcpy 协议旋转
+      this._service.getController()?.rotateDevice()
+    }
   }
 
   /** 截取当前投屏画面为 PNG 并下载 */
