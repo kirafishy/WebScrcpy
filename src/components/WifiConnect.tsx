@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { WifiAdbTransport } from '../adb/wifi-transport'
 import type { AdbConnection } from '../adb/transport'
 
@@ -13,15 +13,20 @@ export function WifiConnect({ companionOnline, onConnected }: WifiConnectProps) 
   const [host, setHost] = useState('')
   const [port, setPort] = useState('5555')
   const [connecting, setConnecting] = useState(false)
+  const [scanning, setScanning] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
+  const scan = useCallback(() => {
     if (!companionOnline) return
+    setScanning(true)
     fetch('http://localhost:8081/devices')
       .then(r => r.json())
       .then((data: { devices: string[] }) => setDevices(data.devices))
-      .catch(() => {})
+      .catch(() => setDevices([]))
+      .finally(() => setScanning(false))
   }, [companionOnline])
+
+  useEffect(() => { scan() }, [scan])
 
   async function handleConnect() {
     const target = selected || host.trim()
@@ -45,44 +50,33 @@ export function WifiConnect({ companionOnline, onConnected }: WifiConnectProps) 
 
   return (
     <div className="wifi-connect">
+      <div className="wifi-scan-row">
+        <button type="button" onClick={scan} disabled={scanning} className="wifi-scan-btn">
+          {scanning ? '扫描中…' : '扫描设备'}
+        </button>
+        {devices.length === 0 && !scanning && <span className="wifi-hint">未发现设备</span>}
+      </div>
       {devices.length > 0 && (
-        <ul className="wifi-device-list" role="listbox" aria-label="已发现设备">
+        <ul className="wifi-device-list" role="listbox">
           {devices.map(d => (
-            <li
-              key={d}
-              role="option"
-              aria-selected={selected === d}
+            <li key={d} role="option" aria-selected={selected === d}
               className={`wifi-device-item${selected === d ? ' selected' : ''}`}
               onClick={() => { setSelected(d); setHost('') }}
-            >
-              {d}
-            </li>
+            >{d}</li>
           ))}
         </ul>
       )}
       <div className="wifi-connect-row">
-        <input
-          type="text"
-          placeholder="手动输入 IP（如 192.168.1.100）"
-          value={host}
+        <input type="text" placeholder="手动输入 IP" value={host}
           onChange={(e) => { setHost(e.target.value); setSelected('') }}
           onKeyDown={(e) => e.key === 'Enter' && void handleConnect()}
-          className="wifi-input"
-          aria-label="设备 IP 地址"
+          className="wifi-input" aria-label="设备 IP 地址"
         />
-        <input
-          type="number"
-          value={port}
-          onChange={(e) => setPort(e.target.value)}
-          className="wifi-port"
-          aria-label="端口"
-          disabled={!!selected}
+        <input type="number" value={port} onChange={(e) => setPort(e.target.value)}
+          className="wifi-port" aria-label="端口" disabled={!!selected}
         />
-        <button
-          type="button"
-          onClick={() => void handleConnect()}
-          disabled={connecting || (!selected && !host.trim())}
-        >
+        <button type="button" onClick={() => void handleConnect()}
+          disabled={connecting || (!selected && !host.trim())}>
           {connecting ? '连接中…' : 'WiFi 连接'}
         </button>
       </div>

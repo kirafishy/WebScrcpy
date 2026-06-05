@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Folder, File as FileIcon, Download, Trash2, RefreshCw, Upload, PackagePlus, ArrowUp, Eye, EyeOff } from 'lucide-react'
 import type { FileEntry, FileService } from '../files/file-service'
+import { showToast } from './Toast'
 
 interface FileTreeProps {
   service: FileService
   rootPath: string
 }
-
-type ProgressItem = { name: string; loaded: number; total: number }
 
 export function FileTree({ service, rootPath }: FileTreeProps) {
   const [path, setPath] = useState(rootPath)
@@ -15,16 +14,8 @@ export function FileTree({ service, rootPath }: FileTreeProps) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [showHidden, setShowHidden] = useState(false)
-  const [transfers, setTransfers] = useState<Map<string, ProgressItem>>(new Map())
   const uploadRef = useRef<HTMLInputElement>(null)
   const apkRef = useRef<HTMLInputElement>(null)
-
-  function setProgress(key: string, item: ProgressItem) {
-    setTransfers((prev) => new Map(prev).set(key, item))
-  }
-  function clearProgress(key: string) {
-    setTransfers((prev) => { const m = new Map(prev); m.delete(key); return m })
-  }
 
   const visibleEntries = showHidden ? entries : entries.filter((e) => !e.name.startsWith('.'))
 
@@ -60,22 +51,18 @@ export function FileTree({ service, rootPath }: FileTreeProps) {
   }
 
   async function download(entry: FileEntry) {
-    const key = `dl:${entry.name}`
     try {
-      setProgress(key, { name: entry.name, loaded: 0, total: 0 })
-      const blob = await service.pull(entry.path, (loaded, total) => {
-        setProgress(key, { name: entry.name, loaded, total })
-      })
+      showToast(`↓ 下载中 ${entry.name}…`, 60000)
+      const blob = await service.pull(entry.path)
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
       a.download = entry.name
       a.click()
       URL.revokeObjectURL(url)
+      showToast(`↓ ${entry.name} 下载完成`)
     } catch (e) {
       setError(`下载失败：${e instanceof Error ? e.message : String(e)}`)
-    } finally {
-      clearProgress(key)
     }
   }
 
@@ -93,18 +80,14 @@ export function FileTree({ service, rootPath }: FileTreeProps) {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
-    const key = `ul:${file.name}`
     try {
       const target = `${path.replace(/\/$/, '')}/${file.name}`
-      setProgress(key, { name: file.name, loaded: 0, total: file.size })
-      await service.push(target, file, (loaded, total) => {
-        setProgress(key, { name: file.name, loaded, total })
-      })
+      showToast(`↑ 上传中 ${file.name}…`, 60000)
+      await service.push(target, file)
       await load(path)
+      showToast(`↑ ${file.name} 上传完成`)
     } catch (err) {
       setError(`上传失败：${err instanceof Error ? err.message : String(err)}`)
-    } finally {
-      clearProgress(key)
     }
   }
 
@@ -154,25 +137,6 @@ export function FileTree({ service, rootPath }: FileTreeProps) {
 
       {error && <p className="file-tree-error" role="alert">{error}</p>}
       {loading && <p className="file-tree-loading">加载中...</p>}
-
-      {transfers.size > 0 && (
-        <ul className="file-transfer-progress">
-          {[...transfers.entries()].map(([key, t]) => {
-            const pct = t.total > 0 ? Math.round((t.loaded / t.total) * 100) : null
-            const dir = key.startsWith('dl:') ? '↓' : '↑'
-            return (
-              <li key={key}>
-                {dir} {t.name}
-                {pct !== null ? (
-                  <><progress value={t.loaded} max={t.total} /> {pct}%</>
-                ) : (
-                  <><progress /> {Math.round(t.loaded / 1024)} KB</>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-      )}
 
       <ul className="file-tree-list">
         {visibleEntries.map((entry) => (

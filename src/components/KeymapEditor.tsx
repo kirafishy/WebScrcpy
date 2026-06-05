@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   KEYMAP_DEFAULT_RADIUS,
   KEYMAP_DEFAULT_SENSITIVITY,
@@ -47,18 +47,26 @@ function controlSummary(c: KeymapControl): string {
 export function KeymapEditor({ scheme, onChange }: KeymapEditorProps) {
   const [json, setJson] = useState('')
   const [recordingId, setRecordingId] = useState<string | null>(null)
+  // 用 ref 持有最新 scheme，避免 useEffect 闭包捕获旧值
+  const schemeRef = useRef(scheme)
+  schemeRef.current = scheme
+  const onChangeRef = useRef(onChange)
+  onChangeRef.current = onChange
 
   useEffect(() => {
     if (!recordingId) return
     function onKey(e: KeyboardEvent) {
       e.preventDefault()
       if (e.code === 'Escape') { setRecordingId(null); return }
-      updateKey(recordingId!, e.code)
+      const id = recordingId
+      onChangeRef.current({
+        ...schemeRef.current,
+        controls: schemeRef.current.controls.map((c) => (c.id === id ? { ...c, key: e.code } : c)),
+      })
       setRecordingId(null)
     }
     window.addEventListener('keydown', onKey, { capture: true })
     return () => window.removeEventListener('keydown', onKey, { capture: true })
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recordingId])
 
   function add(type: KeymapControlType) {
@@ -67,13 +75,6 @@ export function KeymapEditor({ scheme, onChange }: KeymapEditorProps) {
 
   function remove(id: string) {
     onChange({ ...scheme, controls: scheme.controls.filter((c) => c.id !== id) })
-  }
-
-  function updateKey(id: string, key: string) {
-    onChange({
-      ...scheme,
-      controls: scheme.controls.map((c) => (c.id === id ? { ...c, key } : c)),
-    })
   }
 
   function exportJson() {

@@ -726,3 +726,12 @@ button.file-tree-name {
 .ai-settings label { display: flex; flex-direction: column; gap: 4px; }
 .ai-model-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .ai-model-row select { flex: 1; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.8rem; }
+
+/* WiFi 设备扫描列表 */
+.wifi-scan-row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.wifi-scan-btn { padding: 5px 10px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; color: #334155; font-size: 0.78rem; cursor: pointer; }
+.wifi-scan-btn:hover { background: #e2e8f0; }
+.wifi-device-list { list-style: none; margin: 0 0 6px; padding: 0; border: 1px solid #e2e8f0; border-radius: 6px; overflow: hidden; }
+.wifi-device-item { padding: 6px 10px; font-size: 0.82rem; cursor: pointer; color: #334155; }
+.wifi-device-item:hover { background: #f1f5f9; }
+.wifi-device-item.selected { background: #eff6ff; color: #2563eb; font-weight: 500; }
