@@ -242,3 +242,81 @@ QtScrcpy 全量蓝图推进，一次 UI 重构 + 四项功能，全部 TDD：
 
 ### 文档
 - HANDOFF / README 更新为真实功能状态（脱离"工程骨架阶段"描述）
+
+## 2026-06-06: Companion Helper 按需启动方案文档
+
+### 架构决策
+- 采用 **浏览器触发下载 + 一次性启动说明** 作为 Companion 用户路径：浏览器仍是 WebScrcpy 主入口，USB 投屏不依赖 Companion；只有 WiFi ADB、本机 `adb devices` 扫描等增强能力需要提示用户下载并启动本地连接助手。
+- Companion 定位从 **Service/daemon** 收敛为 **Helper**：不做开机自启、不注册系统服务、不默认托盘常驻、不作为桌面主应用，默认只监听 `127.0.0.1`。
+- `npm run companion:dev` 保留为开发态入口，不作为用户使用路径；用户路径后续应是 WebScrcpy Companion Helper 可执行文件。
+
+### 文档
+- 新增 `COMPANION.md`，记录 Companion Helper 的原则、用户流程、前端文案、生命周期、安全边界和分阶段落地。
+- README 同步说明 USB 投屏无需 Companion，WiFi ADB 等增强能力按需启动 Companion Helper。
+- HANDOFF / CLAUDE / feature-list 同步 Companion Helper 方案和剩余任务。
+
+## 2026-06-07: 范围调整 — 无线连接与 Companion 降级为未来路线图
+
+### 架构决策
+- 当前版本范围收敛为 USB / WebUSB / WebADB 投屏主线；无线 ADB、设备扫描、Companion Helper、ADB proxy、LAN 访问和后台任务不再作为当前架构、近期待接线或验收范围。
+- App 当前 UI 不再暴露无线连接入口和 Companion 状态检查，避免用户误以为 WiFi ADB 或 Companion 链路当前可用。
+- 保留 `WifiConnect`、`WifiAdbTransport`、Companion health/server 代码和 `companion:*` npm scripts，作为历史原型或未来评估素材；是否删除或重启需另开任务重新评估。
+
+### 文档
+- README / HANDOFF / CLAUDE / COMPANION / feature-list 统一把无线连接与 Companion 降级为未来路线图候选。
+- PROGRESS 旧记录保持历史事实，不倒改 2026-06-04 Companion 健康检查和 2026-06-06 Companion Helper 方案记录。
+
+## 2026-06-07: 主题设置迁移到设置区下拉菜单
+
+### 完成内容
+- 新增 `ThemeSelect` 组件，将主题入口从顶部品牌栏循环按钮迁移到左侧“设置”区块下拉菜单。
+- 新用户默认主题改为 Unity；合法旧偏好 `unity` / `light` / `dark` / `follow` 继续保留，非法 `localStorage.themeMode` 回退到 Unity。
+- `useTheme` 新增 `setMode` 直接设置 API，继续统一负责 `localStorage`、`document.documentElement.dataset.theme` 和 `dataset.themeMode`。
+- 退役 `ThemeSwitch` 组件、旧按钮测试和 `.theme-switch` 样式，避免顶部按钮与设置下拉形成双入口。
+- `npm test` 脚本排除 `.claude/**`，避免临时 worktree 中的历史测试污染当前项目验证。
+
+### 架构决策
+- 主题状态 owner 仍为 `useTheme`；`ThemeSelect` 只做 UI，不直接写 storage 或 DOM。
+- App 只组合 hook 与组件，避免在大型 `App.tsx` 内内联主题选项和转换逻辑。
+- “默认 Unity”定义为没有本地偏好的新用户默认 Unity，不覆盖已有合法用户偏好。
+
+### 验证
+- `npm test` 通过（33 files / 207 tests）。
+- `npm run build` 通过。
+
+## 2026-06-08: Unity shell 布局清理
+
+### 完成内容
+- 删除 Unity 顶部 `unity-metrics` 运行指标条和 `runtimeMetrics` 渲染数据。
+- 删除 Unity 顶部右上角 `unity-top-actions` 按钮组，右栏折叠入口回归右栏自身 header 的 `折叠右栏` 按钮。
+- 将 Unity 左栏折叠按钮迁移到 `unity-brand` 品牌区，避免左栏失去显式折叠入口。
+- 调整 Unity CSS grid：中栏和右栏使用 `grid-row: 1 / 3` 向上扩展，占住原顶部中/右区域；左栏仍保留在品牌行下方，footer 保持底部行。
+- 清理 `unity-metrics`、`unity-metric`、`unity-top-actions`、`unity-metric-boot`、`unity-signal-text` 等退役样式，并新增样式回归测试锁定。
+
+### 架构决策
+- 右栏折叠的 canonical UI owner 是右栏业务 header，不再由 Unity 顶部全局 actions 重复承载。
+- Unity 顶栏只保留左列品牌和左栏折叠控制；中栏/右栏不再被顶部指标条占位。
+
+### 验证
+- `npm test -- src/App.test.tsx tests/styles.test.ts` 通过（2 files / 8 tests）。
+- `npm test` 通过（33 files / 208 tests）。
+- `npm run build` 通过。
+
+## 2026-06-08: Unity 主题折叠与视觉清理
+
+### 完成内容
+- 删除 Unity 底部 `unity-footer` 状态栏，Unity shell 不再预留底部 34px 行。
+- 删除 `unity-chip`，顶部品牌区不再显示额外 UNITY 标签。
+- 将 `unity-mark` 从文字 `WS` 替换为 `lucide-react` 的设备图标，统一为其它主题同源图标风格。
+- 修复 Unity 左栏收缩后 `unity-brand` 跟随左列宽度归零的问题：折叠态保留 58px 品牌列，只隐藏标识和标题内容。
+- 修复 Unity 左栏收缩后顶部折叠按钮消失的问题：按钮常驻品牌区，展开入口仍由中栏外侧按钮负责。
+- 补充组件与 CSS 回归测试，锁定退役 DOM/class 和折叠后的品牌按钮行为。
+
+### 架构决策
+- Unity 顶部品牌区只保留品牌标识、品牌标题和左栏折叠控制，不再承载 footer/chip 类状态信息，避免 shell 装饰挤占主工作区。
+- 左栏折叠后的展开行为继续沿用 `app-layout-toggle--left-outside`，顶部品牌按钮只负责折叠，避免两个同名展开按钮造成可访问性歧义。
+
+### 验证
+- `npm test -- src/App.test.tsx tests/styles.test.ts` 通过（2 files / 8 tests）。
+- `npm test` 通过（33 files / 208 tests；jsdom 输出 navigation/toBlob 未实现提示，但退出码为 0）。
+- `npm run build` 通过。

@@ -1,11 +1,23 @@
 import { useCallback, useEffect, useState } from 'react'
 
-export type ThemeMode = 'light' | 'dark' | 'follow'
-export type ResolvedTheme = 'light' | 'dark'
+export type ThemeMode = 'light' | 'dark' | 'follow' | 'unity'
+export type ResolvedTheme = 'light' | 'dark' | 'unity'
 
 const STORAGE_KEY = 'themeMode'
+const DEFAULT_THEME_MODE: ThemeMode = 'unity'
+const THEME_MODES: ThemeMode[] = ['unity', 'light', 'dark', 'follow']
+
+function isThemeMode(value: string | null): value is ThemeMode {
+  return THEME_MODES.includes(value as ThemeMode)
+}
+
+function getStoredThemeMode(): ThemeMode {
+  const stored = localStorage.getItem(STORAGE_KEY)
+  return isThemeMode(stored) ? stored : DEFAULT_THEME_MODE
+}
 
 function getResolvedTheme(mode: ThemeMode): ResolvedTheme {
+  if (mode === 'unity') return 'unity'
   const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
   return mode === 'dark' || (mode === 'follow' && prefersDark) ? 'dark' : 'light'
 }
@@ -18,9 +30,7 @@ function applyTheme(mode: ThemeMode): ResolvedTheme {
 }
 
 export function useTheme() {
-  const [mode, setModeState] = useState<ThemeMode>(
-    () => (localStorage.getItem(STORAGE_KEY) as ThemeMode | null) ?? 'follow',
-  )
+  const [mode, setModeState] = useState<ThemeMode>(() => getStoredThemeMode())
   const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>(() => getResolvedTheme(mode))
 
   useEffect(() => {
@@ -37,11 +47,15 @@ export function useTheme() {
     return () => mq.removeEventListener('change', handler)
   }, [mode])
 
-  const cycleTheme = useCallback(() => {
-    const next: ThemeMode = mode === 'follow' ? 'light' : mode === 'light' ? 'dark' : 'follow'
+  const setMode = useCallback((next: ThemeMode) => {
     localStorage.setItem(STORAGE_KEY, next)
     setModeState(next)
-  }, [mode])
+  }, [])
 
-  return { mode, resolvedTheme, cycleTheme }
+  const cycleTheme = useCallback(() => {
+    const next: ThemeMode = mode === 'follow' ? 'light' : mode === 'light' ? 'dark' : mode === 'dark' ? 'unity' : 'follow'
+    setMode(next)
+  }, [mode, setMode])
+
+  return { mode, resolvedTheme, cycleTheme, setMode }
 }

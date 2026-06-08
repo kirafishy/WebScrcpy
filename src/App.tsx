@@ -3,7 +3,6 @@ import {
   FolderOpen,
   Fullscreen,
   Keyboard,
-  Monitor,
   MonitorSmartphone,
   Settings,
   VolumeX,
@@ -12,12 +11,11 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTheme } from './hooks/useTheme'
-import { ThemeSwitch } from './components/ThemeSwitch'
+import { ThemeSelect } from './components/ThemeSelect'
 import type { ReactNode, RefObject } from 'react'
 import type { Adb } from '@yume-chan/adb'
 import type { AdbConnection, AdbTransportService } from './adb/transport'
 import type { ConnectionState, DeviceError, DeviceInfo } from './adb/types'
-import { checkCompanionHealth, type CompanionHealthStatus } from './app/companionHealth'
 import { DeviceCard } from './components/DeviceCard'
 import { DevicePicker } from './components/DevicePicker'
 import { MirrorOptions } from './components/MirrorOptions'
@@ -27,7 +25,6 @@ import { AppLayout } from './components/AppLayout'
 import { FileTree } from './components/FileTree'
 import { KeymapEditor } from './components/KeymapEditor'
 import { KeymapOverlay } from './components/KeymapOverlay'
-import { WifiConnect } from './components/WifiConnect'
 import { AiChat } from './components/AiChat'
 import { GroupView } from './components/GroupView'
 import { GroupController } from './group/GroupController'
@@ -44,7 +41,6 @@ import { showToast } from './components/Toast'
 import './styles.css'
 
 type AppProps = {
-  checkHealth?: typeof checkCompanionHealth
   deviceTransport?: AdbTransportService
   configStore?: ConfigStore
 }
@@ -78,10 +74,8 @@ function EmptyState({ icon: Icon, title, description, action, compact }: EmptySt
   )
 }
 
-export function App({ checkHealth = checkCompanionHealth, deviceTransport, configStore }: AppProps) {
-  const { mode: themeMode, resolvedTheme, cycleTheme } = useTheme()
-  const [health, setHealth] = useState<CompanionHealthStatus | null>(null)
-  const [checking, setChecking] = useState(false)
+export function App({ deviceTransport, configStore }: AppProps) {
+  const { mode: themeMode, resolvedTheme, setMode: setThemeMode } = useTheme()
   const [devices, setDevices] = useState<Map<string, DeviceEntry>>(new Map())
   const [connecting, setConnecting] = useState(false)
   const [deviceError, setDeviceError] = useState<DeviceError | null>(null)
@@ -145,15 +139,6 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
       next.set(serial, options)
       return next
     })
-  }
-
-  async function handleCheckCompanion() {
-    setChecking(true)
-    try {
-      setHealth(await checkHealth())
-    } finally {
-      setChecking(false)
-    }
   }
 
   async function handleConnect() {
@@ -486,7 +471,6 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
     <>
       <MonitorSmartphone aria-hidden="true" size={22} color="var(--primary)" />
       <h1 className="app-layout-brand-title">WebScrcpy</h1>
-      <ThemeSwitch mode={themeMode} onCycle={cycleTheme} />
     </>
   )
 
@@ -496,32 +480,6 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
         <h2>设备</h2>
         {/* 连接设备：全宽蓝色按钮 */}
         <DevicePicker onConnect={handleConnect} connecting={connecting} error={deviceError} />
-        <WifiConnect
-          companionOnline={health?.status === 'online'}
-          onConnected={async (connection) => {
-            const info = await connection.getDeviceInfo()
-            const existing = devices.get(info.serial)
-            if (existing) {
-              await existing.connection.disconnect().catch((error) => console.warn('[断开旧连接失败]', error))
-            }
-            setDevices((prev) => {
-              const next = new Map(prev)
-              next.set(info.serial, { info, state: 'connected', connection })
-              return next
-            })
-            connection.onDisconnect(() => {
-              setDevices((prev) => {
-                const next = new Map(prev)
-                next.delete(info.serial)
-                return next
-              })
-            })
-            const saved = await getConfigStore().getDeviceConfig(info.serial).catch(() => null)
-            const options = saved?.options ?? SCRCPY_DEFAULT_OPTIONS
-            if (saved) setOptionsFor(info.serial, saved.options)
-            void handleStartMirror(info.serial, options, connection)
-          }}
-        />
         <div className="device-list">
           {[...devices.entries()].map(([serial, entry]) => (
             <div key={serial} className="device-entry">
@@ -545,24 +503,13 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
 
       <section className="settings-section" aria-label="设置">
         <h2><Settings size={14} aria-hidden="true" /> 设置</h2>
+        <ThemeSelect mode={themeMode} onChange={setThemeMode} />
         <label className="setting-toggle">
           <input type="checkbox" checked={clipboardSync} onChange={handleToggleClipboardSync} />
           剪贴板同步（设备↔电脑）
         </label>
         <h3 className="settings-subtitle">快捷键</h3>
         <HotkeySettings hotkeys={hotkeys} onChange={setHotkeys} onRecordingChange={setHotkeyRecording} />
-      </section>
-
-      <section className="companion-section" aria-label="Companion 状态">
-        <h2>
-          <Monitor size={14} aria-hidden="true" />
-          Companion
-          <span className={`companion-dot${health?.status === 'online' ? ' companion-dot--online' : ''}`} aria-hidden="true" />
-        </h2>
-        <p className="companion-text">{healthMessage(health)}</p>
-        <button type="button" className="btn-secondary" onClick={handleCheckCompanion} disabled={checking}>
-          {checking ? '检查中…' : '检查 Companion'}
-        </button>
       </section>
 
       {mirrorSerial && scrcpyState === 'streaming' && (
@@ -740,16 +687,6 @@ export function App({ checkHealth = checkCompanionHealth, deviceTransport, confi
       onRightOpenChange={setRightOpen}
     />
   )
-}
-
-function healthMessage(health: CompanionHealthStatus | null) {
-  if (!health) {
-    return '尚未检查 Companion Service。'
-  }
-  if (health.status === 'online') {
-    return 'Companion Service 在线'
-  }
-  return health.message
 }
 
 function formatError(error: unknown): string {
