@@ -354,3 +354,28 @@ QtScrcpy 全量蓝图推进，一次 UI 重构 + 四项功能，全部 TDD：
 - 先运行 `npm test -- src/App.test.tsx tests/styles.test.ts` 观察新增测试失败（旧 `Unity 展开左栏` / `展开右栏` 仍存在，左栏 rail 样式缺失），再完成最小实现后通过（2 files / 11 tests）。
 - `npm test` 通过（33 files / 211 tests；jsdom 输出 navigation/toBlob 未实现提示，但退出码为 0）。
 - `npm run build` 通过。
+
+## 2026-06-08: README 项目介绍与过期文件审阅
+
+### 完成内容
+- 重写 `README.md`，按“项目名 / 这是什么 / 怎么跑 / 用了什么”结构说明 WebScrcpy 的真实定位、运行步骤、技术栈和主要功能。
+- 明确当前项目不是 Python / Unity2.ai 项目，不存在 `requirements.txt`、`main.py` 或 `UNITY2_API_KEY` 运行路径。
+- 根据引用关系和现有权威文档盘点可移除候选文件，区分高置信度历史原型、风险较高候选和建议保留文件。
+- 保守处理：本次只记录可移除候选，不直接删除任何历史原型或未来路线图素材。
+
+### 架构决策
+- README 继续以 USB / WebUSB / WebADB 为当前主线，不把 Companion、WiFi ADB、ADB proxy 或 Unity2.ai 写成当前能力。
+- `COMPANION.md` 保留为历史方案 / 未来路线图候选参考，不在 README 中误导为当前依赖。
+
+### 验证
+- 已读取 `package.json`、`src/main.tsx`、`src/App.tsx`、`src/ai/ai-provider-client.ts`、`feature-list.json`、`HANDOFF.md`、`COMPANION.md` 和 git 跟踪文件清单。
+- 已复读 `README.md`，确认包含项目名、这是什么、怎么跑、用了什么、主要功能、当前不支持内容和可移除候选清单。
+
+## 2026-06-08: README Cloudflare Pages 一键部署入口
+
+### 完成内容
+- 在 `README.md` 标题下方新增 Cloudflare Pages 一键部署按钮。
+- 补充 Cloudflare Pages 构建配置提示：Framework preset 使用 `Vite`，Build command 使用 `npm run fetch-server && npm run build`，输出目录为 `dist`。
+
+### 验证
+- 已复读 `README.md` 顶部内容，确认部署按钮和 Pages 配置提示存在。

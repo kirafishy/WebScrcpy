@@ -4,52 +4,63 @@
 
 WebScrcpy 当前版本范围继续收敛为 USB / WebUSB / WebADB 主线。无线连接、Companion Helper、ADB proxy、本机 `adb devices` 扫描、LAN 访问和后台任务不属于当前版本可用功能、当前架构或近期待接线范围；这些内容仅作为未来路线图候选保留。
 
-最近完成：Unity 左右栏折叠交互修复。左栏折叠后不再显示 `Unity 展开左栏` 外侧按钮，设备/设置/投屏控制的可见图标按钮均可展开左栏；右栏折叠后不再显示额外 `展开右栏` 浮动按钮，完整保留 `right-activity-bar` 作为展开入口。
+最近完成：继续收尾 README 项目介绍更新，并在标题下方新增 Cloudflare Pages 一键部署按钮。README 已按“项目名 / 这是什么 / 怎么跑 / 用了什么”组织，同时明确本仓库不是 Python / Unity2.ai 项目，不存在 `requirements.txt`、`main.py` 或 `UNITY2_API_KEY` 运行路径。
 
 最近提交：`f3c292c merge: 合入 Unity 主题设置修复`
 
-## 已完成功能（当前版本范围）
+## 当前 README 覆盖内容
 
-- **连接**：WebUSB/WebADB（@yume-chan/adb 生态），连接即自动投屏
-- **投屏**：H.264 + WebCodecs + Canvas，画面等比撑满
-- **音频**：自研 WebCodecs AudioPlayer（Opus 48kHz/2ch），默认静音
-- **控制**：鼠标触控、键盘、滚轮、剪贴板双向同步
-- **侧边工具栏**：电源/音量/Home/Back/旋转（系统级）/截图/录屏/剪贴板
-- **文件管理**：浏览/上传/下载/删除/APK 安装，进度 toast，隐藏文件，常用目录置顶
-- **录屏**：MediaRecorder 录画面+音频，下载 webm
-- **拖拽上传**：拖文件/APK，.apk 自动安装
-- **按键映射**：tap/joystick/FPS 引擎 + 可视化编辑器（录制按键模式）+ 预设模板（PUBG/MOBA/FPS）+ JSON 导入导出 + IndexedDB 持久化 + `~` 切换运行模式 + 按钮显示开关 + 一键清空 + 进入/退出 toast
-- **全局快捷键**：F9-F12 默认绑定截图/录屏/旋转/静音，可在设置录制自定义
-- **多设备群控（部分完成）**：GroupView 网格/聚焦视图和 GroupController 骨架已完成；多设备同时投屏与广播操作 UI 仍需完整接线
-- **AI 对话**：Anthropic + OpenAI 兼容协议，自定义 baseURL，/models 获取模型列表，流式输出
-- **三栏布局**：左设备/设置，中投屏，右标签页，左右栏可折叠（claude.ai 风格按钮）
-- **主题设置**：默认 Unity 主题；左侧“设置”区块提供下拉菜单，可切换 Unity / 白天 / 黑夜 / 跟随系统；Unity shell 已移除顶部运行指标、底部状态栏、Unity chip 和顶部全局 actions，中栏和右栏向上扩展；左栏收缩后品牌区保留 58px 控制列，顶部折叠按钮保持显示；左栏折叠后区块图标按钮可展开，右栏折叠后完整保留 `right-activity-bar`
-- **Toast 系统**：全局浮动提示，用于文件操作、映射模式切换等
+- 项目名：`WebScrcpy`
+- 这是什么：browser-first Android 实时投屏与控制工具
+- 怎么跑：`git clone`、`npm install`、`npm run fetch-server`、`npm run dev`、浏览器授权 WebUSB
+- 用了什么：React / TypeScript / Vite、WebUSB / WebADB、Tango `@yume-chan/*`、ScrcpyServer v3.3.3、WebCodecs、Canvas、IndexedDB、Anthropic API / OpenAI-compatible API
+- 主要功能：USB 投屏、音视频、设备控制、文件管理、拖拽上传、录屏、按键映射、快捷键、AI 对话、三栏布局、Unity 主题
+- 当前不支持：WiFi ADB、Companion 用户路径、ADB proxy、本机 `adb devices` 扫描、LAN、后台任务、Unity2.ai API
+- 可移除候选：历史 Companion / WiFi 原型、未接线通用组件和早期状态抽象
+
+## 可移除候选结论
+
+### 高置信度历史原型 / 当前主线不使用
+
+- `src/components/WifiConnect.tsx`
+- `src/adb/wifi-transport.ts`
+- `src/app/companionHealth.ts`
+- `src/app/companionHealth.test.ts`
+- `server/health.ts`
+- `server/server.ts`
+- `server/index.ts`
+- `server/*.test.ts`
+- `package.json` 中的 `companion:dev` / `companion:test`
+
+这些内容与 WiFi ADB / Companion / ADB proxy 相关；当前 UI 不暴露，当前主线不使用。若确认不再保留未来候选，可单独开删除任务。
+
+### 可评估移除，但风险更高
+
+- `src/components/Tabs.tsx` / `src/components/Tabs.test.tsx`：主 App 不再导入，但可能作为通用 UI 组件复用。
+- `src/components/AgentControlPanel.tsx`：主 App 当前未导入，但可能作为独立 Agent 控制面板候选。
+- `src/device/session.ts`、`src/device/store.ts` 及对应测试：早期 DeviceSession / Zustand store 抽象；当前 App 主要用本地 state，但删除前需确认不会影响多设备重构。
+
+### 建议保留
+
+- `COMPANION.md`：历史方案 / 未来路线图候选参考。
+- `PROGRESS.md`、`HANDOFF.md`、`feature-list.json`：状态与决策权威记录。
+- `scripts/fetch-server.ts`：当前投屏必需。
 
 ## 本次变更重点
 
-- `src/components/AppLayout.tsx`
-  - Unity 主题下不再渲染中栏外侧 `Unity 展开左栏` 按钮。
-  - Unity 主题下不再渲染中栏外侧 `展开右栏` 按钮，右栏展开交给 `right-activity-bar`。
-  - 左栏折叠时，点击左栏 rail 可统一展开左栏。
-- `src/App.tsx`
-  - 设备、设置、投屏控制标题图标改为 `left-activity-bar-item` 按钮。
-  - 展开态保留标题文字；折叠态只显示按钮图标。
-- `src/styles.css`
-  - 左栏折叠按钮采用右栏 activity bar 的 36px 方形、8px 圆角、边框与 hover 风格。
-  - 右栏折叠态归零右栏 padding，`right-activity-bar` 使用 `box-sizing: border-box`，避免 52px 折叠列裁切。
-- `src/App.test.tsx` / `tests/styles.test.ts`
-  - 按 TDD 先补失败回归测试，再实现最小修复。
-  - 覆盖左栏折叠图标点击展开、移除旧 Unity 展开 aria、右栏 activity bar 展开入口、折叠按钮样式。
-- `README.md` / `PROGRESS.md` / `feature-list.json`
-  - 同步记录本次 Unity 折叠交互修复和验证结果。
+- `README.md`
+  - 完整重写项目介绍、运行方式、技术栈、主要功能、当前不支持内容和可移除候选清单。
+  - 明确拒绝错误模板：不写 `pip install -r requirements.txt`、`python main.py`、`UNITY2_API_KEY=xxx`。
+  - 新增 Cloudflare Pages 一键部署按钮，并标注 Pages 构建命令与输出目录。
+- `PROGRESS.md` / `HANDOFF.md`
+  - 记录 README 重写和过期文件审阅结论。
 
 ## 验证结果
 
-- RED：`npm test -- src/App.test.tsx tests/styles.test.ts` 失败，旧 `Unity 展开左栏` / `展开右栏` 仍存在，左栏 rail 样式缺失。
-- GREEN：`npm test -- src/App.test.tsx tests/styles.test.ts` 通过（2 files / 11 tests）。
-- `npm test` 通过（33 files / 211 tests；jsdom 输出 navigation/toBlob 未实现提示，但退出码为 0）。
-- `npm run build` 通过。
+- 已读取并核对：`package.json`、`src/main.tsx`、`src/App.tsx`、`src/ai/ai-provider-client.ts`、`feature-list.json`、`HANDOFF.md`、`COMPANION.md`、`AGENTS.md`、git 跟踪文件清单。
+- 已复读 `README.md`，确认包含用户要求的核心结构，并且运行方式与当前项目真实状态一致。
+- 本次没有删除文件，也没有运行测试；这是文档改写与代码结构审阅任务。
+- 后台 Explore 子任务返回 API malformed response，未作为证据使用；结论基于主线程本地读取与搜索。
 
 ## ⚠️ 待真机验证（当前版本范围）
 
@@ -75,8 +86,6 @@ WebScrcpy 当前版本范围继续收敛为 USB / WebUSB / WebADB 主线。无�
 - **Companion Helper / Companion Service**：当前不作为运行依赖、当前架构组件或近期待接线任务。
 - **ADB proxy / 本机设备扫描**：`/adb-proxy`、`/adb-proxy-sessions`、本机 `adb devices` 扫描不纳入当前验收。
 - **LAN 访问 / 后台任务 / 常驻服务**：当前不做；未来如需要必须单独重新设计安全模型、授权方式、连接生命周期和验收标准。
-
-仓库中可能仍保留 `WifiConnect`、`WifiAdbTransport`、Companion health/server 等早期原型代码，以及 `companion:*` npm scripts。这些内容仅作为历史实现或未来评估素材，不代表当前支持。
 
 ## 关键约束与经验
 

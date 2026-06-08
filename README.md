@@ -1,82 +1,145 @@
 # WebScrcpy
 
-WebScrcpy 是一个基于浏览器的 Android 实时投屏与控制工具，目标是在 Web 页面中实现接近 QtScrcpy 的完整使用体验。
+[![Deploy to Cloudflare Pages](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/kirafishy/WebScrcpy)
 
-## 当前状态
+> Cloudflare Pages 部署建议：Framework preset 选择 `Vite`，Build command 填 `npm run fetch-server && npm run build`，Build output directory 填 `dist`。
 
-核心 USB 投屏链路已经可用：WebUSB/WebADB 连接 Android 设备，启动 ScrcpyServer，浏览器端通过 WebCodecs 解码音视频，并支持鼠标、键盘、触控、剪贴板、文件管理、截图、录屏和按键映射。
+## 这是什么
 
-当前版本只承诺 USB / WebUSB / WebADB 主线。无线 ADB、Companion Helper、ADB proxy、本机 `adb devices` 扫描、LAN 访问和后台任务不属于当前可用功能或近期待接线范围；这些内容仅作为未来路线图候选保留，后续如重启需要重新设计安全模型、连接模型和验收标准。
+WebScrcpy 是一个 browser-first 的 Android 实时投屏与控制工具：在 Chrome / Edge / Chromium 中通过 WebUSB / WebADB 直连 Android 设备，启动 ScrcpyServer，并在浏览器里完成音视频解码、画面渲染、设备控制、文件管理、按键映射和 AI 辅助操作。
 
-当前最新交接状态以根目录 `HANDOFF.md` 为准。
+当前版本的权威主线是 **USB / WebUSB / WebADB**。无线 ADB、Companion Helper、ADB proxy、本机 `adb devices` 扫描、LAN 访问和后台任务只作为未来路线图候选保留，不属于当前可用功能。
 
 ## 怎么跑
 
-安装依赖：
+1. clone 仓库：
 
-```bash
-npm install
-```
+   ```bash
+   git clone https://github.com/kirafishy/WebScrcpy.git
+   cd WebScrcpy
+   ```
 
-下载 scrcpy-server 二进制（投屏必需，v3.3.3，GPLv3 不入库）：
+2. 安装依赖：
 
-```bash
-npm run fetch-server
-```
+   ```bash
+   npm install
+   ```
 
-启动前端：
+3. 下载 ScrcpyServer 二进制：
 
-```bash
-npm run dev
-```
+   ```bash
+   npm run fetch-server
+   ```
 
-USB 投屏不需要 Companion，直接用 Chrome 或 Edge 打开 Vite 输出的本地地址即可。
+   该命令会下载投屏必需的 `scrcpy-server` v3.3.3。二进制本身不入库。
 
-运行测试：
+4. 启动开发服务器：
 
-```bash
-npm test
-```
+   ```bash
+   npm run dev
+   ```
 
-如果本机存在 `.claude/worktrees` 里的旧 agent worktree 干扰测试发现范围，可只验证当前主工作区：
+5. 打开 Vite 输出的本地地址，用 Chrome / Edge / Chromium 访问。
 
-```bash
-npx vitest run --exclude ".claude/**"
-```
+6. 插入已开启「USB 调试」的 Android 设备，点击页面里的「连接设备」，在设备端确认 ADB 授权。连接成功后会自动开始投屏。
 
-构建：
+7. 可选验证：
 
-```bash
-npm run build
-```
+   ```bash
+   npm test
+   npm run build
+   ```
 
-用 Chrome 或 Edge 打开 Vite 输出的本地地址（需 localhost 或 HTTPS 安全上下文），插入已开启「USB 调试」的 Android 设备，点击「连接」授权后会自动开始投屏。
+> 注意：这个仓库不是 Python 项目，不存在 `requirements.txt` / `main.py` 启动路径，也不使用 `.env` 里的 `UNITY2_API_KEY`。如果你看到类似 `pip install -r requirements.txt`、`python main.py` 或 `UNITY2_API_KEY=xxx` 的模板，那不适用于当前 WebScrcpy。
 
-## 技术栈
+## 用了什么
 
-- Browser-first Scrcpy Client 架构。
-- Chromium WebUSB。
-- Tango WebADB / Scrcpy 生态，也就是 `@yume-chan/*`。
-- ScrcpyServer v3.3.3 作为 Android 设备端服务。
-- WebCodecs + Canvas 进行浏览器端音视频解码和渲染。
-- React、TypeScript、Vite 作为前端技术栈。
+- **浏览器主线**：React、TypeScript、Vite。
+- **Android 连接**：Chromium WebUSB + Tango `@yume-chan/adb` / `@yume-chan/adb-daemon-webusb`。
+- **投屏协议**：Tango `@yume-chan/adb-scrcpy`、`@yume-chan/scrcpy`、ScrcpyServer v3.3.3。
+- **音视频**：WebCodecs、Canvas、`@yume-chan/scrcpy-decoder-webcodecs`，视频默认 H.264，音频为 Opus。
+- **状态与存储**：React state、IndexedDB（`idb`）、localStorage。
+- **UI 图标**：`lucide-react`。
+- **测试**：Vitest、Testing Library、jsdom、fake-indexeddb。
+- **AI API**：不使用 Unity2.ai API。当前 AI 面板支持 Anthropic API 和 OpenAI-compatible API；默认 Anthropic 兜底模型为 `claude-haiku-4-5-20251001`，也可以在页面中配置自定义 Base URL、API Key 和模型。
 
-## 已实现功能
+## 主要功能
 
-- USB 连接：WebUSB/WebADB 连接设备，连接后自动启动投屏。
-- 实时投屏：H.264 + WebCodecs + Canvas，画面等比撑满容器。
-- 音频转发：Opus 音频解码播放，默认静音。
+- USB 连接：通过 WebUSB / WebADB 连接 Android 设备，连接后自动启动投屏。
+- 实时投屏：浏览器端解码并渲染 Scrcpy 视频流，画面等比撑满容器。
+- 音频转发：Opus 音频解码播放，默认静音，避免浏览器自动播放限制。
 - 设备控制：鼠标触控、键盘、滚轮、剪贴板双向同步。
 - 侧边工具栏：电源、音量、Home、Back、旋转、截图、录屏、剪贴板操作。
-- 文件管理：浏览、上传、下载、删除、APK 安装、隐藏文件切换、常用目录置顶和进度提示。
+- 文件管理：浏览 `/sdcard/`、上传、下载、删除、APK 安装、隐藏文件切换、常用目录置顶和进度提示。
+- 拖拽上传：拖文件到投屏画面；普通文件上传到设备，`.apk` 自动安装。
 - 录屏：通过 MediaRecorder 录制画面和音频并下载 webm。
-- 拖拽上传：普通文件上传到设备，`.apk` 自动安装。
-- 按键映射：tap、joystick、FPS 视角，可视化编辑器，录制按键模式，PUBG/MOBA/FPS 预设，JSON 导入导出，IndexedDB 持久化，`~` 切换映射运行模式。
-- 全局快捷键：默认 F9-F12 绑定截图、录屏、旋转和静音，可在设置中录制自定义快捷键。
-- AI 对话：支持 Anthropic 和 OpenAI 兼容协议，自定义 Base URL，读取 `/models` 模型列表，流式输出。
-- 三栏布局：左侧设备和设置，中间投屏，右侧文件、AI、按键映射标签页，左右栏可折叠。
-- 主题设置：默认使用 Unity 主题，可在左侧“设置”区块通过下拉菜单切换 Unity、白天、黑夜和跟随系统；Unity 布局移除顶部运行指标、底部状态栏和主题 chip，中栏和右栏向上扩展，左栏折叠后保留品牌区折叠按钮，并以 activity bar 风格图标按钮展开折叠；右栏折叠后保留完整 `right-activity-bar` 作为展开入口。
-- Toast 系统：用于文件操作、映射模式切换等全局浮动提示。
+- 按键映射：tap、joystick、FPS 视角，可视化编辑器，录制按键模式，预设模板，JSON 导入导出，IndexedDB 持久化，`~` 切换映射运行模式。
+- 全局快捷键：默认 F9-F12 绑定截图、录屏、旋转和静音，可在设置区录制自定义快捷键。
+- AI 对话与 Agent UI：支持流式输出、模型列表读取、基础设备上下文和安全动作确认 UI。
+- 多设备群控骨架：`GroupView` 和 `GroupController` 已存在，但多设备同时投屏和广播操作仍未完整接线。
+- 三栏布局与主题：左侧设备/设置，中间投屏，右侧文件/AI/按键映射；默认 Unity 主题，支持 Unity、白天、黑夜和跟随系统。
+
+## 当前不支持什么
+
+这些内容在仓库里可能还能看到历史代码或文档，但不代表当前可用：
+
+- WiFi ADB / 无线连接。
+- Companion Helper / Companion Service 用户路径。
+- ADB proxy / 本机 `adb devices` 扫描。
+- LAN 访问。
+- 后台任务 / 常驻服务。
+- Unity2.ai API 集成。
+
+## 可移除的过期文件候选
+
+下面是本次代码审阅后识别出的 **候选清单**。我没有直接删除它们，因为删除会影响测试数量、历史文档和未来路线图判断；如果要清理，建议单独开一次删除任务，先确认是否还需要保留未来候选。
+
+### 高置信度历史原型 / 当前主线不使用
+
+- `src/components/WifiConnect.tsx`：WiFi ADB UI 原型；当前 App 不导入，当前范围也不支持无线连接。
+- `src/adb/wifi-transport.ts`：通过 Companion WebSocket 代理 ADB 的历史实现；当前 WebUSB 主线不使用。
+- `src/app/companionHealth.ts` 和 `src/app/companionHealth.test.ts`：早期 Companion 健康检查客户端；当前 UI 不暴露 Companion 检查入口。
+- `server/health.ts`、`server/server.ts`、`server/index.ts`、`server/*.test.ts`：Companion 原型服务；仅由 `npm run companion:dev` / `npm run companion:test` 使用，不属于当前主线。
+- `package.json` 中的 `companion:dev`、`companion:test` scripts：如果确认彻底不再维护 Companion 原型，可以随 `server/` 一起移除。
+
+### 可评估移除，但风险更高
+
+- `src/components/Tabs.tsx` 和 `src/components/Tabs.test.tsx`：当前右栏已改为 `right-activity-bar`，主 App 不再导入 `Tabs`；但它是通用 UI 组件，未来仍可能复用。
+- `src/components/AgentControlPanel.tsx`：当前 `AiChat` 直接渲染 `AgentStepCard` 和 `SensitiveActionDialog`，主 App 未导入该组件；但它可能是独立 Agent 控制面板候选。
+- `src/device/session.ts`、`src/device/store.ts` 及对应测试：早期 `DeviceSession` / Zustand store 抽象；当前 `App.tsx` 主要使用本地 state，但这些模块仍记录早期架构意图，删除前要确认不会影响后续多设备重构。
+
+### 建议保留
+
+- `COMPANION.md`：虽然是历史方案，但已经明确标注为“历史方案 / 未来路线图候选”，适合作为未来重启无线方向时的参考。
+- `PROGRESS.md`、`HANDOFF.md`、`feature-list.json`：当前项目状态、历史决策和剩余任务的权威记录，不应作为普通过期文件删除。
+- `scripts/fetch-server.ts`：当前投屏必需，用来下载 ScrcpyServer。
+
+## 开发命令
+
+```bash
+npm run dev              # 启动 Vite 开发服务器
+npm run fetch-server     # 下载 scrcpy-server v3.3.3
+npm test                 # 运行全部 Vitest 测试
+npm run test:watch       # Watch 模式
+npm run build            # TypeScript 检查 + Vite 生产构建
+npm run preview          # 预览生产构建
+```
+
+历史原型命令：
+
+```bash
+npm run companion:dev
+npm run companion:test
+```
+
+这两个命令只用于维护者调试未接线 Companion 原型，不代表当前用户路径。
+
+## 真机使用前提
+
+- 浏览器必须是 Chrome、Edge 或其它 Chromium。
+- 页面必须运行在 localhost 或 HTTPS 安全上下文中。
+- Android 设备需要开启「开发者选项」和「USB 调试」。
+- 首次连接时需要在设备端确认 ADB 授权。
 
 ## 待完成或待验证
 
@@ -84,12 +147,6 @@ npm run build
 - AI 对话真链路：代码已实现，仍需要使用真实 API Key 验证不同 provider 的模型列表和流式输出。
 - 真机验证：旋转按钮、快捷键自定义、按键映射录制模式、文件上传下载 Toast 和多设备群控需要继续真机验证。
 
-## 未来路线图候选
-
-- 无线 ADB / Companion Helper：当前 main 不暴露无线连接入口，不承诺 Companion 链路可用；仓库中保留的 `WifiConnect`、`WifiAdbTransport`、Companion health/server 代码仅作为历史原型或未来评估素材。
-- ADB proxy / 本机设备扫描：不再作为当前近期待接线任务。未来如重启，需要重新定义安全模型、用户授权、连接生命周期、分发方式和真机验收标准。
-- LAN 访问、后台任务、常驻服务：当前不做，未来如需要必须单独做架构决策。
-
 ## 许可
 
-WebScrcpy 计划采用 AGPLv3 + Commercial License 双重许可。免费版本需遵守 AGPLv3，闭源商业使用、白标、OEM、私有化交付或商业支持需要单独商业授权。
+WebScrcpy 计划采用 AGPLv3 + Commercial License 双重许可。免费版本需遵守 AGPLv3；闭源商业使用、白标、OEM、私有化交付或商业支持需要单独商业授权。
