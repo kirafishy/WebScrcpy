@@ -1751,6 +1751,26 @@ button.device-card-disconnect-btn:hover:not(:disabled) .device-card-disconnect-t
 }
 
 .ai-sent-mark { color: var(--primary); }
+.ai-agent-gate {
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-muted);
+  background: var(--panel-card);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.ai-agent-inline {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ai-avatar--user {
+  align-self: end;
+}
 
 .ai-composer {
   flex-shrink: 0;
@@ -1813,6 +1833,215 @@ button.device-card-disconnect-btn:hover:not(:disabled) .device-card-disconnect-t
   line-height: 1;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.agent-control-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.agent-control-panel__target,
+.agent-step-card,
+.agent-sensitive-dialog {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel-card);
+}
+
+.agent-control-panel__target {
+  padding: 8px 10px;
+  color: var(--text-main);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.agent-task-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--text-main);
+  font-size: 0.78rem;
+}
+
+.agent-task-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  min-height: 58px;
+  max-height: 120px;
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel-card);
+  color: var(--text-main);
+  font: inherit;
+  line-height: 1.45;
+}
+
+.agent-error {
+  margin: 0;
+  padding: 7px 8px;
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--border));
+  border-radius: 6px;
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, var(--panel-card));
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.agent-control-panel__actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.agent-auto-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  color: var(--text-main);
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.agent-auto-toggle span {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+}
+
+.agent-auto-toggle input {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.agent-primary-btn,
+.agent-secondary-btn {
+  height: 32px;
+  border-radius: 6px;
+  padding: 0 10px;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.agent-primary-btn {
+  border: none;
+  background: var(--primary);
+  color: #fff;
+}
+
+.agent-secondary-btn {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-main);
+}
+
+.agent-secondary-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.agent-step-card {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.agent-step-card__header,
+.agent-sensitive-dialog__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.agent-step-card__type,
+.agent-step-card__decision {
+  font-size: 0.72rem;
+  line-height: 1;
+  border-radius: 999px;
+  padding: 4px 7px;
+}
+
+.agent-step-card__type {
+  color: var(--text-main);
+  background: color-mix(in srgb, var(--text-muted) 12%, transparent);
+}
+
+.agent-step-card__decision {
+  color: var(--text-main);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+}
+
+.agent-step-card__decision--block,
+.agent-step-card__decision--take_over {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+.agent-step-card__decision--confirm {
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 16%, transparent);
+}
+
+.agent-step-card__preview {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-main);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.agent-step-card__meta,
+.agent-step-card__reason,
+.agent-sensitive-dialog p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.agent-sensitive-dialog {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-color: color-mix(in srgb, var(--warning) 45%, var(--border));
+}
+
+.agent-sensitive-dialog__header h4 {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-main);
+}
+
+.agent-sensitive-dialog__header span {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+}
+
+.agent-sensitive-dialog__preview {
+  color: var(--text-main) !important;
+}
+
+.agent-sensitive-dialog__json {
+  margin: 0;
+  max-height: 160px;
+  overflow: auto;
+  padding: 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--panel-bg) 75%, #000 8%);
+  color: var(--text-main);
+  font-size: 0.72rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .ai-actions {
@@ -2471,6 +2700,37 @@ button.device-card-disconnect-btn:hover:not(:disabled) .device-card-disconnect-t
 }
 
 [data-theme="unity"].app-layout--unity-shell[data-left='closed'] > .app-layout-left .app-layout-panel-body {
+  display: none;
+}
+
+[data-theme="unity"] .device-section > h2,
+[data-theme="unity"] .settings-section > h2,
+[data-theme="unity"] .mirror-controls > h2 {
+  display: flex;
+  align-items: center;
+}
+
+[data-theme="unity"].app-layout--unity-shell[data-left='closed'] .device-section > h2,
+[data-theme="unity"].app-layout--unity-shell[data-left='closed'] .settings-section > h2,
+[data-theme="unity"].app-layout--unity-shell[data-left='closed'] .mirror-controls > h2 {
+  font-size: 0;
+}
+
+[data-theme="unity"].app-layout--unity-shell[data-left='closed'] .left-activity-bar-item {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  justify-content: center;
+}
+
+[data-theme="unity"].app-layout--unity-shell[data-left='closed'] .left-activity-bar-item > svg {
+  width: 18px;
+  height: 18px;
+}
+
+[data-theme="unity"].app-layout--unity-shell[data-left='closed'] .device-section > :not(h2),
+[data-theme="unity"].app-layout--unity-shell[data-left='closed'] .settings-section > :not(h2),
+[data-theme="unity"].app-layout--unity-shell[data-left='closed'] .mirror-controls > :not(h2) {
   display: none;
 }
 

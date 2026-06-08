@@ -1,16 +1,70 @@
-import { Bot, Send, Settings, Square, Trash2 } from 'lucide-react'
+import { Bot, Send, Settings, User, Square, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { AiProviderClient } from '../ai/ai-provider-client'
+import type { SafetyDecision } from '../agent/action-safety-policy'
+import type { ValidatedAgentAction } from '../agent/action-types'
+import { DeviceAgentAdapter, type AgentDeviceTarget } from '../agent/device-agent-adapter'
+import { AgentRunner, type AgentProvider } from '../agent/agent-runner'
+import { createAgentThread, type AgentThread } from '../agent/agent-thread'
+import type { ScrcpyState } from '../scrcpy/types'
+import { AgentStepCard } from './AgentStepCard'
+import { SensitiveActionDialog } from './SensitiveActionDialog'
 
 interface Message { role: 'user' | 'assistant'; content: string; time?: string }
 
-function isAnthropicUrl(url: string) { return url.includes('anthropic.com') }
+export interface AgentChatConfig {
+  enabled: boolean
+  visionEnabled: boolean
+  autoExecute: boolean
+  autoConfirmSafeActions: boolean
+  includeScreenTree: boolean
+}
+
+interface AiChatProps {
+  agentDeviceTarget?: AgentDeviceTarget
+  agentTargetUnavailableReason?: string
+  scrcpyState?: ScrcpyState
+  agentConfig?: AgentChatConfig
+  pendingAgentStep?: ValidatedAgentAction | null
+  pendingAgentDecision?: SafetyDecision | null
+  agentBusy?: boolean
+  onExecuteAgentStep?: () => void
+  onConfirmAgentStep?: () => void
+  onStopAgent?: () => void
+  agentProvider?: AgentProvider
+}
+
+const aiClient = new AiProviderClient()
+const AGENT_MAX_AUTO_STEPS = 10
 
 function nowHHMM() {
   const d = new Date()
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
-export function AiChat() {
+function defaultAgentConfig(): AgentChatConfig {
+  return {
+    enabled: false,
+    visionEnabled: false,
+    autoExecute: false,
+    autoConfirmSafeActions: false,
+    includeScreenTree: false,
+  }
+}
+
+export function AiChat({
+  agentDeviceTarget,
+  agentTargetUnavailableReason,
+  scrcpyState = 'idle',
+  agentConfig = defaultAgentConfig(),
+  pendingAgentStep,
+  pendingAgentDecision,
+  agentBusy = false,
+  onExecuteAgentStep,
+  onConfirmAgentStep,
+  onStopAgent,
+  agentProvider,
+}: AiChatProps = {}) {
   const [baseUrl, setBaseUrl] = useState(() => localStorage.getItem('ai-base-url') ?? 'https://api.anthropic.com/v1')
   const [apiKey, setApiKey] = useState(() => localStorage.getItem('ai-api-key') ?? '')
   const [model, setModel] = useState(() => localStorage.getItem('ai-model') ?? '')
@@ -20,30 +74,28 @@ export function AiChat() {
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [modelsError, setModelsError] = useState<string | null>(null)
+  const [internalAgentStep, setInternalAgentStep] = useState<ValidatedAgentAction | null>(null)
+  const [internalAgentDecision, setInternalAgentDecision] = useState<SafetyDecision | null>(null)
+  const [agentError, setAgentError] = useState<string | null>(null)
   const abortRef = useRef<AbortController | null>(null)
+  const agentAbortRef = useRef<AbortController | null>(null)
+  const agentThreadRef = useRef<AgentThread | null>(null)
   const messagesRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    messagesRef.current?.scrollTo({
-      top: messagesRef.current.scrollHeight,
-      behavior: 'smooth'
-    })
-  }, [messages])
+    messagesRef.current?.scrollTo({ top: messagesRef.current.scrollHeight, behavior: 'smooth' })
+  }, [messages, internalAgentStep, internalAgentDecision])
 
   async function fetchModels() {
     if (!apiKey) return
     setModelsError(null)
     try {
-      const headers: Record<string, string> = { 'content-type': 'application/json' }
-      if (isAnthropicUrl(baseUrl)) { headers['x-api-key'] = apiKey; headers['anthropic-version'] = '2023-06-01' }
-      else headers['authorization'] = `Bearer ${apiKey}`
-      const res = await fetch(`${baseUrl.replace(/\/$/, '')}/models`, { headers })
-      if (!res.ok) throw new Error(`${res.status}`)
-      const data = await res.json()
-      const list: string[] = (data.data ?? []).map((m: { id: string }) => m.id).filter(Boolean)
+      const list = await aiClient.fetchModels({ baseUrl, apiKey, model })
       setModels(list)
       if (!model && list.length) setModel(list[0])
-    } catch (e) { setModelsError(`获取模型列表失败: ${e instanceof Error ? e.message : String(e)}`) }
+    } catch (e) {
+      setModelsError(`获取模型列表失败: ${e instanceof Error ? e.message : String(e)}`)
+    }
   }
 
   function saveSettings() {
@@ -56,64 +108,201 @@ export function AiChat() {
   function clearConversation() {
     abortRef.current?.abort()
     abortRef.current = null
+    agentAbortRef.current?.abort()
+    agentAbortRef.current = null
     setLoading(false)
     setMessages([])
     setInput('')
+    setInternalAgentStep(null)
+    setInternalAgentDecision(null)
+    setAgentError(null)
+    agentThreadRef.current = null
+  }
+
+  function appendMessage(role: Message['role'], content: string) {
+    setMessages((prev) => [...prev, { role, content, time: nowHHMM() }])
+  }
+
+  function updateLastAssistant(content: string) {
+    setMessages((prev) => {
+      const next = [...prev]
+      next[next.length - 1] = { ...next[next.length - 1], content }
+      return next
+    })
+  }
+
+  function appendLastAssistant(text: string) {
+    setMessages((prev) => {
+      const next = [...prev]
+      next[next.length - 1] = { ...next[next.length - 1], content: next[next.length - 1].content + text }
+      return next
+    })
   }
 
   async function send() {
-    if (!input.trim() || !apiKey || loading) return
-    const userMsg: Message = { role: 'user', content: input.trim(), time: nowHHMM() }
+    const text = input.trim()
+    if (!text || !apiKey || loading) return
+
+    setInput('')
+    setInternalAgentStep(null)
+    setInternalAgentDecision(null)
+    setAgentError(null)
+
+    if (agentConfig.enabled) {
+      await sendAgentTask(text)
+    } else {
+      await sendChat(text)
+    }
+  }
+
+  async function sendChat(text: string) {
+    const userMsg: Message = { role: 'user', content: text, time: nowHHMM() }
     const history = [...messages, userMsg]
     setMessages([...history, { role: 'assistant', content: '', time: nowHHMM() }])
-    setInput('')
     setLoading(true)
     const abort = new AbortController()
     abortRef.current = abort
     try {
-      const isAnthropic = isAnthropicUrl(baseUrl)
-      const url = `${baseUrl.replace(/\/$/, '')}/${isAnthropic ? 'messages' : 'chat/completions'}`
-      const headers: Record<string, string> = { 'content-type': 'application/json' }
-      if (isAnthropic) { headers['x-api-key'] = apiKey; headers['anthropic-version'] = '2023-06-01' }
-      else headers['authorization'] = `Bearer ${apiKey}`
-      const body = isAnthropic
-        ? { model: model || 'claude-haiku-4-5-20251001', max_tokens: 2048, stream: true, messages: history.map(({ role, content }) => ({ role, content })) }
-        : { model: model || 'gpt-3.5-turbo', max_tokens: 2048, stream: true, messages: history.map(({ role, content }) => ({ role, content })) }
-      const res = await fetch(url, { method: 'POST', headers, signal: abort.signal, body: JSON.stringify(body) })
-      if (!res.ok) throw new Error(`API 错误 ${res.status}: ${await res.text()}`)
-      const reader = res.body!.getReader()
-      const dec = new TextDecoder()
-      let buf = ''
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-        buf += dec.decode(value, { stream: true })
-        const lines = buf.split('\n'); buf = lines.pop() ?? ''
-        for (const line of lines) {
-          if (!line.startsWith('data: ')) continue
-          const data = line.slice(6); if (data === '[DONE]') continue
-          try {
-            const evt = JSON.parse(data)
-            let text = ''
-            if (isAnthropic && evt.type === 'content_block_delta') text = evt.delta?.text ?? ''
-            else if (!isAnthropic) text = evt.choices?.[0]?.delta?.content ?? ''
-            if (text) setMessages(prev => {
-              const next = [...prev]
-              next[next.length - 1] = { ...next[next.length - 1], content: next[next.length - 1].content + text }
-              return next
-            })
-          } catch { /* ignore */ }
-        }
-      }
-    } catch (e) {
-      if ((e as Error).name === 'AbortError') return
-      setMessages(prev => {
-        const next = [...prev]
-        next[next.length - 1] = { ...next[next.length - 1], content: `错误：${e instanceof Error ? e.message : String(e)}` }
-        return next
+      await aiClient.streamText({
+        config: { baseUrl, apiKey, model },
+        signal: abort.signal,
+        messages: history.map(({ role, content }) => ({ role, content })),
+        onDelta: appendLastAssistant,
       })
-    } finally { setLoading(false); abortRef.current = null }
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') updateLastAssistant(`错误：${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setLoading(false)
+      abortRef.current = null
+    }
   }
+
+  function getAgentRunner(task: string): AgentRunner | null {
+    if (!agentDeviceTarget) return null
+    if (!agentThreadRef.current || agentThreadRef.current.task !== task) {
+      agentThreadRef.current = createAgentThread(task)
+    }
+
+    return new AgentRunner({
+      thread: agentThreadRef.current,
+      provider: agentProvider ?? aiClient,
+      config: { baseUrl, apiKey, model, visionEnabled: agentConfig.visionEnabled },
+      adapter: new DeviceAgentAdapter(agentDeviceTarget),
+    })
+  }
+
+  async function sendAgentTask(text: string) {
+    appendMessage('user', text)
+    if (!agentConfig.visionEnabled) {
+      appendMessage('assistant', 'Agent 控制需要先在左栏设置中确认当前模型支持图像输入。')
+      return
+    }
+    if (!agentDeviceTarget || scrcpyState !== 'streaming') {
+      appendMessage('assistant', agentTargetUnavailableReason ?? '连接并开始投屏后可用。')
+      return
+    }
+
+    const runner = getAgentRunner(text)
+    if (!runner) return
+    const abort = new AbortController()
+    agentAbortRef.current = abort
+    setLoading(true)
+    try {
+      await runAgentLoop(runner, text, abort.signal)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      setAgentError(message)
+      appendMessage('assistant', `Agent 错误：${message}`)
+    } finally {
+      setLoading(false)
+      agentAbortRef.current = null
+    }
+  }
+
+  async function runAgentLoop(runner: AgentRunner, latestUserMessage: string, signal: AbortSignal) {
+    let executedSteps = 0
+
+    while (!signal.aborted && executedSteps < AGENT_MAX_AUTO_STEPS) {
+      const proposal = await runner.proposeNextStep(latestUserMessage, { includeScreenTree: agentConfig.includeScreenTree, signal })
+      appendMessage('assistant', `Agent 回复：\n${proposal.modelOutput}`)
+      setInternalAgentStep(proposal.step)
+      setInternalAgentDecision(proposal.decision)
+
+      if (proposal.step.action.type === 'done') {
+        setInternalAgentStep(null)
+        setInternalAgentDecision(null)
+        return
+      }
+
+      if (proposal.step.action.type === 'take_over' || proposal.decision.kind === 'block' || proposal.decision.kind === 'take_over') return
+
+      const shouldAutoExecute = agentConfig.autoExecute && (
+        proposal.decision.kind === 'allow' || canAutoConfirm(proposal.decision, agentConfig.autoConfirmSafeActions)
+      )
+      if (!shouldAutoExecute) return
+
+      const result = await runner.executePendingStep({
+        actionId: proposal.step.id,
+        decision: proposal.decision.kind === 'confirm' ? 'confirm' : 'allow',
+        confirmedByUser: proposal.decision.kind === 'confirm',
+        issuedAt: Date.now(),
+      })
+      appendMessage('assistant', `执行结果：${result}`)
+      setInternalAgentStep(null)
+      setInternalAgentDecision(null)
+      executedSteps += 1
+    }
+
+    if (executedSteps >= AGENT_MAX_AUTO_STEPS) {
+      appendMessage('assistant', `已达到自动执行上限 ${AGENT_MAX_AUTO_STEPS} 步，请检查当前设备状态后继续。`)
+    }
+  }
+
+  async function executeAgentStep(confirmedByUser: boolean) {
+    const step = internalAgentStep
+    const decision = internalAgentDecision
+    if (!step || !decision || (decision.kind !== 'allow' && decision.kind !== 'confirm')) return
+    const task = agentThreadRef.current?.task ?? '观察当前页面'
+    const runner = getAgentRunner(task)
+    if (!runner) return
+    const abort = new AbortController()
+    agentAbortRef.current = abort
+    setLoading(true)
+    setAgentError(null)
+    try {
+      const result = await runner.executePendingStep({
+        actionId: step.id,
+        decision: decision.kind,
+        confirmedByUser,
+        issuedAt: Date.now(),
+      })
+      appendMessage('assistant', `执行结果：${result}`)
+      setInternalAgentStep(null)
+      setInternalAgentDecision(null)
+      await runAgentLoop(runner, task, abort.signal)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      setAgentError(message)
+      appendMessage('assistant', `执行失败：${message}`)
+    } finally {
+      setLoading(false)
+      agentAbortRef.current = null
+    }
+  }
+
+  function stop() {
+    abortRef.current?.abort()
+    agentAbortRef.current?.abort()
+    setLoading(false)
+    onStopAgent?.()
+  }
+
+  const canUseAgent = agentConfig.enabled
+  const effectivePendingStep = pendingAgentStep !== undefined ? pendingAgentStep : internalAgentStep
+  const effectivePendingDecision = pendingAgentDecision !== undefined ? pendingAgentDecision : internalAgentDecision
+  const effectiveLoading = loading || agentBusy
+  const executeAgent = onExecuteAgentStep ?? (() => { void executeAgentStep(false) })
+  const confirmAgent = onConfirmAgentStep ?? (() => { void executeAgentStep(true) })
 
   if (showSettings) {
     return (
@@ -155,57 +344,50 @@ export function AiChat() {
           <span>清空</span>
         </button>
       </div>
+      {canUseAgent && <p className="ai-agent-gate">Agent 已启用：当前输入会观察投屏并生成设备动作。</p>}
       <div className="ai-messages" ref={messagesRef}>
-        {messages.length === 0 && (
-          <section className="ai-empty-state" aria-label="AI 空对话">
-            <span className="ai-empty-mark" aria-hidden="true">
-              <Bot size={18} />
-            </span>
-            <h4>开始一段 AI 对话</h4>
-            <p>发送设备问题、日志或操作思路。</p>
-          </section>
-        )}
+        {messages.length === 0 && <p className="center-placeholder">开始对话…</p>}
         {messages.map((m, i) => (
-          <article key={i} className={`ai-bubble-row ai-bubble-row--${m.role}`}>
-            {m.role === 'assistant' && (
-              <div className="ai-message-heading">
-                <span className="ai-avatar"><Bot size={15} aria-hidden="true" /></span>
-                <span>AI</span>
-              </div>
-            )}
+          <div key={i} className={`ai-bubble-row ai-bubble-row--${m.role}`}>
+            {m.role === 'assistant' && <span className="ai-avatar"><Bot size={16} aria-hidden="true" /></span>}
             <div className="ai-bubble-wrap">
-              <div className={`ai-bubble ai-bubble--${m.role}`}>
-                {m.content || (m.role === 'assistant' && loading ? '…' : '')}
-              </div>
-              <div className="ai-bubble-meta">
-                {m.time}
-                {m.role === 'user' && <span className="ai-sent-mark">✓</span>}
-              </div>
+              <div className={`ai-bubble ai-bubble--${m.role}`}>{m.content || (m.role === 'assistant' && loading ? '…' : '')}</div>
+              <div className="ai-bubble-meta">{m.time}{m.role === 'user' && <span className="ai-sent-mark">✓</span>}</div>
             </div>
-          </article>
+            {m.role === 'user' && <span className="ai-avatar ai-avatar--user"><User size={14} aria-hidden="true" /></span>}
+          </div>
         ))}
+        {agentError && <p className="agent-error" role="alert">{agentError}</p>}
+        {effectivePendingStep && effectivePendingDecision && agentDeviceTarget && (
+          <div className="ai-agent-inline">
+            <AgentStepCard step={effectivePendingStep} decision={effectivePendingDecision} onExecute={executeAgent} />
+            <SensitiveActionDialog step={effectivePendingStep} decision={effectivePendingDecision} target={agentDeviceTarget} onConfirm={confirmAgent} />
+          </div>
+        )}
       </div>
-      <div className="ai-composer">
-        <textarea className="ai-input" value={input}
+      <div className="ai-input-row">
+        <textarea
+          className="ai-input"
+          value={input}
           onChange={e => setInput(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); void send() } }}
-          placeholder="输入问题，按 Ctrl+Enter 发送" rows={2} disabled={loading} />
-        <div className="ai-composer-footer">
-          <span className="ai-composer-hint">Ctrl+Enter</span>
-          <div className="ai-actions">
-            {loading
-              ? <button type="button" className="ai-send-btn" onClick={() => abortRef.current?.abort()} title="停止" aria-label="停止">
-                  <Square size={12} fill="currentColor" aria-hidden="true" />
-                </button>
-              : <button type="button" className="ai-send-btn" onClick={send} disabled={!input.trim()} title="发送" aria-label="发送">
-                  <Send size={14} aria-hidden="true" />
-                </button>}
-            <button type="button" className="ai-settings-btn" onClick={() => setShowSettings(true)} title="设置" aria-label="AI 设置">
-              <Settings size={16} aria-hidden="true" />
-            </button>
-          </div>
+          placeholder={canUseAgent ? '输入 Agent 任务，按 Ctrl+Enter 发送' : '输入问题，按 Ctrl+Enter 发送'}
+          rows={2}
+          disabled={effectiveLoading}
+        />
+        <div className="ai-actions">
+          {effectiveLoading
+            ? <button type="button" className="ai-send-btn" onClick={stop} title="停止" aria-label="停止"><Square size={12} fill="currentColor" aria-hidden="true" /></button>
+            : <button type="button" className="ai-send-btn" onClick={send} disabled={!input.trim()} title="发送" aria-label="发送"><Send size={14} aria-hidden="true" /></button>}
+          <button type="button" className="ai-settings-btn" onClick={() => setShowSettings(true)} title="设置" aria-label="AI 设置">
+            <Settings size={16} aria-hidden="true" />
+          </button>
         </div>
       </div>
     </div>
   )
+}
+
+function canAutoConfirm(decision: SafetyDecision, enabled: boolean): boolean {
+  return enabled && decision.kind === 'confirm' && decision.matchedSignals.length === 0
 }
