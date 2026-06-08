@@ -83,7 +83,9 @@ export function AiChat({
   const messagesRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    messagesRef.current?.scrollTo({ top: messagesRef.current.scrollHeight, behavior: 'smooth' })
+    if (messagesRef.current && typeof messagesRef.current.scrollTo === 'function') {
+      messagesRef.current.scrollTo({ top: messagesRef.current.scrollHeight, behavior: 'smooth' })
+    }
   }, [messages, internalAgentStep, internalAgentDecision])
 
   async function fetchModels() {
@@ -346,15 +348,27 @@ export function AiChat({
       </div>
       {canUseAgent && <p className="ai-agent-gate">Agent 已启用：当前输入会观察投屏并生成设备动作。</p>}
       <div className="ai-messages" ref={messagesRef}>
-        {messages.length === 0 && <p className="center-placeholder">开始对话…</p>}
+        {messages.length === 0 && (
+          <div className="ai-empty-state">
+            <span className="ai-empty-mark" aria-hidden="true">
+              <Bot size={18} />
+            </span>
+            <h4>{canUseAgent ? '开始新的设备任务' : '开始新的对话'}</h4>
+            <p>{canUseAgent ? '描述你要在当前投屏里完成的操作，Agent 会先观察画面再给出动作。' : '输入问题、报错或想法，使用 Ctrl+Enter 快速发送。'}</p>
+          </div>
+        )}
         {messages.map((m, i) => (
           <div key={i} className={`ai-bubble-row ai-bubble-row--${m.role}`}>
-            {m.role === 'assistant' && <span className="ai-avatar"><Bot size={16} aria-hidden="true" /></span>}
+            <div className="ai-message-heading">
+              <span className={`ai-avatar${m.role === 'user' ? ' ai-avatar--user' : ''}`}>
+                {m.role === 'assistant' ? <Bot size={16} aria-hidden="true" /> : <User size={14} aria-hidden="true" />}
+              </span>
+              <span>{m.role === 'assistant' ? 'AI 助手' : '你'}</span>
+            </div>
             <div className="ai-bubble-wrap">
               <div className={`ai-bubble ai-bubble--${m.role}`}>{m.content || (m.role === 'assistant' && loading ? '…' : '')}</div>
               <div className="ai-bubble-meta">{m.time}{m.role === 'user' && <span className="ai-sent-mark">✓</span>}</div>
             </div>
-            {m.role === 'user' && <span className="ai-avatar ai-avatar--user"><User size={14} aria-hidden="true" /></span>}
           </div>
         ))}
         {agentError && <p className="agent-error" role="alert">{agentError}</p>}
@@ -365,7 +379,7 @@ export function AiChat({
           </div>
         )}
       </div>
-      <div className="ai-input-row">
+      <div className="ai-composer">
         <textarea
           className="ai-input"
           value={input}
@@ -375,13 +389,15 @@ export function AiChat({
           rows={2}
           disabled={effectiveLoading}
         />
-        <div className="ai-actions">
-          {effectiveLoading
-            ? <button type="button" className="ai-send-btn" onClick={stop} title="停止" aria-label="停止"><Square size={12} fill="currentColor" aria-hidden="true" /></button>
-            : <button type="button" className="ai-send-btn" onClick={send} disabled={!input.trim()} title="发送" aria-label="发送"><Send size={14} aria-hidden="true" /></button>}
-          <button type="button" className="ai-settings-btn" onClick={() => setShowSettings(true)} title="设置" aria-label="AI 设置">
-            <Settings size={16} aria-hidden="true" />
-          </button>
+        <div className="ai-composer-footer">
+          <div className="ai-actions">
+            {effectiveLoading
+              ? <button type="button" className="ai-send-btn" onClick={stop} title="停止" aria-label="停止"><Square size={12} fill="currentColor" aria-hidden="true" /></button>
+              : <button type="button" className="ai-send-btn" onClick={send} disabled={!input.trim()} title="发送" aria-label="发送"><Send size={14} aria-hidden="true" /></button>}
+            <button type="button" className="ai-settings-btn" onClick={() => setShowSettings(true)} title="设置" aria-label="AI 设置">
+              <Settings size={16} aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </div>
     </div>

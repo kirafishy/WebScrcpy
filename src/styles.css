@@ -16,6 +16,7 @@
   --primary-on:         #171717; /* ink */
   --accent:             #3ecf8e;
   --success:            #3ecf8e;
+  --warning:            #f59e0b;
   --danger:             #ff2201; /* tomato */
 
   color: var(--text-main);
@@ -42,6 +43,7 @@
   --primary-on:         #171717;
   --accent:             #3ecf8e;
   --success:            #4ade80;
+  --warning:            #fbbf24;
   --danger:             #ff2201;
 }
 
@@ -62,6 +64,7 @@
   --primary-on:         #031014;
   --accent:             #00d7ff;
   --success:            #13e6a2;
+  --warning:            #ffbf47;
   --danger:             #ff3f68;
 
   color-scheme: dark;
@@ -1030,7 +1033,8 @@ button.file-tree-name { cursor: pointer; }
 
 /* 按键映射覆盖层 */
 .keymap-overlay {
-  position: fixed;
+  position: absolute;
+  inset: 0;
   pointer-events: none;
 }
 .keymap-overlay--editing { pointer-events: none; }
@@ -1057,39 +1061,251 @@ button.file-tree-name { cursor: pointer; }
 .keymap-marker--joystick { border-style: dashed; }
 
 /* 按键映射编辑器 */
-.keymap-editor { display: flex; flex-direction: column; gap: 10px; font-size: 0.82rem; }
-.keymap-editor-add { display: flex; gap: 6px; }
+.keymap-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 100%;
+}
+
+.keymap-hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--primary) 7%, transparent), transparent 58%),
+    color-mix(in srgb, var(--panel-card) 88%, var(--panel-bg));
+}
+
+.keymap-hero-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.keymap-hero-copy h4 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.2;
+  color: var(--text-main);
+}
+
+.keymap-hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
+.keymap-mode-badge {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--panel-card) 92%, transparent);
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.keymap-mode-badge--active {
+  border-color: color-mix(in srgb, var(--primary) 42%, var(--border));
+  background: color-mix(in srgb, var(--primary) 11%, var(--panel-card));
+  color: var(--primary-deep);
+}
+
+.keymap-status-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.keymap-status-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--panel-card) 92%, var(--panel-bg));
+}
+
+.keymap-status-label {
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.keymap-status-card strong {
+  color: var(--text-main);
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.keymap-status-card p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.79rem;
+  line-height: 1.5;
+}
+
+.keymap-overlay-toggle {
+  margin-top: 2px;
+  align-items: flex-start;
+}
+
+.keymap-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 0.82rem;
+}
+
+.keymap-editor-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--panel-card) 94%, var(--panel-bg));
+}
+
+.keymap-editor-section-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.keymap-editor-section-head h4 {
+  margin: 0;
+  color: var(--text-main);
+  font-size: 0.88rem;
+  line-height: 1.25;
+}
+
+.keymap-editor-section-head p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
 .keymap-editor-presets select {
   width: 100%;
-  padding: 5px 8px;
+  min-height: 38px;
+  padding: 7px 10px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 10px;
   background: var(--panel-card);
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   color: var(--text-main);
   cursor: pointer;
 }
+
+.keymap-editor-add {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.keymap-editor-add button,
+.keymap-editor-json-actions button,
+.keymap-editor-delete-btn {
+  min-height: 36px;
+}
+
 .keymap-editor-add button {
-  flex: 1;
-  padding: 6px;
+  padding: 6px 8px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 10px;
   background: var(--panel-card);
   color: var(--text-main);
   cursor: pointer;
 }
-.keymap-editor-list { list-style: none; margin: 0; padding: 0; }
+
+.keymap-clear-btn {
+  color: var(--danger);
+}
+
+.keymap-editor-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .keymap-editor-item {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 0;
-  border-bottom: 1px solid var(--border);
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--panel-bg) 52%, var(--panel-card));
 }
-.keymap-editor-item span { flex: 1; }
-.keymap-editor-item input { width: 70px; }
-.keymap-editor-json { display: flex; flex-direction: column; gap: 6px; }
-.keymap-editor-json textarea { font-family: monospace; font-size: 0.75rem; }
+
+.keymap-editor-item-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.keymap-editor-item-copy strong {
+  color: var(--text-main);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.keymap-editor-item-id {
+  color: var(--text-muted-light);
+  font-size: 0.72rem;
+  line-height: 1;
+}
+
+.keymap-editor-delete-btn {
+  border-color: color-mix(in srgb, var(--danger) 24%, var(--border));
+  color: var(--danger);
+}
+
+.keymap-editor-json-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.keymap-editor-json {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.keymap-editor-json textarea {
+  min-height: 132px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--panel-bg) 48%, var(--panel-card));
+  color: var(--text-main);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.76rem;
+  line-height: 1.55;
+}
 
 /* 设置区 */
 .settings-section h2 { font-size: 1rem; margin: 0 0 8px; }
@@ -1175,7 +1391,6 @@ button.file-tree-name { cursor: pointer; }
 .wifi-hint { font-size: 0.78rem; color: var(--text-muted); margin: 0; }
 
 /* AI 对话 */
-.ai-chat { display: flex; flex-direction: column; height: 100%; gap: 8px; }
 .ai-key-setup { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
 .ai-key-input {
   padding: 6px 8px;
@@ -1184,31 +1399,6 @@ button.file-tree-name { cursor: pointer; }
   font-size: 0.82rem;
   width: 100%;
   box-sizing: border-box;
-  background: var(--panel-card);
-  color: var(--text-main);
-}
-.ai-messages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px 0; }
-.ai-message { display: flex; flex-direction: column; gap: 2px; }
-.ai-message-role { font-size: 0.72rem; font-weight: 600; color: var(--text-muted); }
-.ai-message--user .ai-message-role { color: var(--primary); }
-.ai-message-content {
-  margin: 0;
-  font-family: inherit;
-  font-size: 0.82rem;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  word-break: break-word;
-  color: var(--text-main);
-}
-.ai-input-row { display: flex; gap: 6px; align-items: flex-end; }
-.ai-input {
-  flex: 1;
-  padding: 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  font-size: 0.82rem;
-  resize: none;
-  font-family: inherit;
   background: var(--panel-card);
   color: var(--text-main);
 }
@@ -1821,18 +2011,8 @@ button.device-card-disconnect-btn:hover:not(:disabled) .device-card-disconnect-t
 .ai-composer-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 10px;
-}
-
-.ai-composer-hint {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text-muted-light);
-  font-size: 0.7rem;
-  line-height: 1;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .agent-control-panel {
@@ -2647,7 +2827,6 @@ button.device-card-disconnect-btn:hover:not(:disabled) .device-card-disconnect-t
 [data-theme="unity"] .ai-chat,
 [data-theme="unity"] .empty-state--compact,
 [data-theme="unity"] .mirror-options {
-  overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 8px;
   background:
@@ -2750,9 +2929,11 @@ button.device-card-disconnect-btn:hover:not(:disabled) .device-card-disconnect-t
   grid-row: 1 / 3;
   position: relative;
   min-height: 0;
-  display: grid;
-  place-items: center;
-  padding: 10px 62px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
   overflow: hidden;
   background: transparent;
   animation: unity-stage-enter 520ms cubic-bezier(0.16, 1, 0.3, 1) 140ms both;
@@ -2786,43 +2967,39 @@ button.device-card-disconnect-btn:hover:not(:disabled) .device-card-disconnect-t
 }
 
 [data-theme="unity"] .mirror-view {
-  padding: 0;
-  gap: 0;
+  padding: 12px;
+  gap: 12px;
 }
 
 [data-theme="unity"] .mirror-view-stage {
   position: relative;
   z-index: 2;
   width: 100%;
-  height: 100%;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 52px;
-  align-items: center;
+  height: auto;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  flex: 1;
+  min-height: 0;
   gap: 12px;
 }
 
 [data-theme="unity"] .mirror-view-canvas-wrap {
   min-height: 0;
-  height: 100%;
+  height: auto;
 }
 
 [data-theme="unity"] .mirror-view-canvas {
-  max-width: min(100%, 430px);
-  max-height: calc(100% - 10px);
-  aspect-ratio: 356 / 744;
-  border: 3px solid #353a40;
-  border-radius: 27px;
-  background:
-    radial-gradient(circle at 60% 12%, rgba(255, 255, 255, 0.14), transparent 12%),
-    linear-gradient(145deg, rgba(255, 255, 255, 0.06), transparent 35%),
-    repeating-linear-gradient(145deg, rgba(255, 255, 255, 0.08) 0 13px, rgba(0, 0, 0, 0.18) 13px 26px),
-    linear-gradient(160deg, #30353b 0%, #0b0d10 58%, #525963 60%, #13161a 100%);
-  padding: 8px;
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: #000;
+  padding: 0;
   box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.08),
-    0 28px 68px rgba(0, 0, 0, 0.58),
+    0 8px 24px rgba(0, 0, 0, 0.08),
     0 0 80px rgba(0, 215, 255, 0.08);
-  animation: unity-phone-online 4200ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 [data-theme="unity"] .empty-state:not(.empty-state--compact) {
@@ -2912,6 +3089,104 @@ button.device-card-disconnect-btn:hover:not(:disabled) .device-card-disconnect-t
   padding: 12px;
 }
 
+[data-theme="unity"] .keymap-hero,
+[data-theme="unity"] .keymap-status-card,
+[data-theme="unity"] .keymap-editor-section,
+[data-theme="unity"] .ai-composer,
+[data-theme="unity"] .ai-empty-state,
+[data-theme="unity"] .ai-agent-gate {
+  border-color: var(--border);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 120px),
+    rgba(11, 18, 27, 0.9);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 0 0 1px rgba(0, 215, 255, 0.02);
+}
+
+[data-theme="unity"] .keymap-mode-badge {
+  background: rgba(255, 255, 255, 0.04);
+  color: #b5c7d9;
+}
+
+[data-theme="unity"] .keymap-mode-badge--active {
+  color: var(--primary);
+  border-color: rgba(0, 215, 255, 0.42);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(0, 215, 255, 0.12), transparent 72%),
+    rgba(14, 23, 34, 0.96);
+}
+
+[data-theme="unity"] .keymap-editor-item,
+[data-theme="unity"] .keymap-editor-json textarea {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+[data-theme="unity"] .keymap-editor-delete-btn {
+  border-color: rgba(255, 63, 104, 0.28);
+}
+
+[data-theme="unity"] .ai-empty-mark {
+  border-color: rgba(0, 215, 255, 0.4);
+  background: rgba(0, 215, 255, 0.08);
+  box-shadow: 0 0 22px rgba(0, 215, 255, 0.12);
+}
+
+[data-theme="unity"] .ai-composer:focus-within {
+  border-color: rgba(0, 215, 255, 0.48);
+  box-shadow:
+    0 0 0 3px rgba(0, 215, 255, 0.12),
+    0 18px 40px rgba(0, 0, 0, 0.28);
+}
+
+[data-theme="unity"] .ai-bubble--user {
+  background: color-mix(in srgb, var(--primary) 14%, rgba(8, 15, 22, 0.92));
+  color: #f4fbff;
+}
+
+[data-theme="unity"] .ai-bubble--assistant {
+  color: #dce8f4;
+}
+
+[data-theme="unity"] .ai-send-btn {
+  box-shadow: 0 0 18px rgba(0, 215, 255, 0.16);
+}
+
+@media (max-width: 900px) {
+  .keymap-status-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .keymap-editor-add {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .keymap-hero {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .keymap-mode-badge {
+    align-self: flex-start;
+  }
+
+  .keymap-editor-item {
+    flex-wrap: wrap;
+  }
+
+  .keymap-editor-json-actions,
+  .ai-composer-footer {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  .ai-actions {
+    justify-content: flex-end;
+  }
+}
+
 [data-theme="unity"] .right-activity-bar {
   width: 52px;
   min-width: 52px;
@@ -2963,6 +3238,15 @@ button.device-card-disconnect-btn:hover:not(:disabled) .device-card-disconnect-t
   border-color: var(--border);
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.035);
+  color: #d7e4f2;
+}
+
+[data-theme="unity"] .keymap-editor-presets select {
+  color-scheme: dark;
+}
+
+[data-theme="unity"] .keymap-editor-presets select option {
+  background: #0d131c;
   color: #d7e4f2;
 }
 

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { useRef, type RefObject } from 'react'
 import type { KeymapControl } from '../keymap/types'
 
 interface KeymapOverlayProps {
@@ -30,34 +30,6 @@ export function KeymapOverlay({
   onMove,
 }: KeymapOverlayProps) {
   const overlayRef = useRef<HTMLDivElement>(null)
-
-  // 同步 overlay 位置和尺寸到 canvas，解决侧边栏折叠后控件偏移
-  useLayoutEffect(() => {
-    if (!canvasRef.current || !overlayRef.current) return
-    const canvas = canvasRef.current
-    const overlay = overlayRef.current
-
-    const syncSize = () => {
-      const rect = canvas.getBoundingClientRect()
-      overlay.style.left = `${rect.left}px`
-      overlay.style.top = `${rect.top}px`
-      overlay.style.width = `${rect.width}px`
-      overlay.style.height = `${rect.height}px`
-    }
-
-    syncSize()
-    const observer = new ResizeObserver(syncSize)
-    observer.observe(canvas)
-    window.addEventListener('resize', syncSize)
-    // 折叠侧边栏时 canvas 位移但尺寸不变，transitionend 后重新同步
-    document.addEventListener('transitionend', syncSize)
-
-    return () => {
-      observer.disconnect()
-      window.removeEventListener('resize', syncSize)
-      document.removeEventListener('transitionend', syncSize)
-    }
-  }, [canvasRef])
   function handlePointerDown(e: React.PointerEvent, id: string) {
     if (!editing) return
     e.preventDefault()

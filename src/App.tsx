@@ -709,17 +709,36 @@ export function App({ deviceTransport, configStore }: AppProps) {
             {rightTab === 'keymap' && (
               mirrorSerial ? (
                 <div className="keymap-tab">
-                  <p className="keymap-hint">
-                    {keymapMode ? '映射运行中（按 ~ 退出）' : '编辑模式：拖动画面上的控件调位置，按 ~ 进入映射'}
-                  </p>
-                  <label className="setting-toggle">
-                    <input
-                      type="checkbox"
-                      checked={showKeymapOverlay}
-                      onChange={(e) => setShowKeymapOverlay(e.target.checked)}
-                    />
-                    按钮显示（画面上显示映射控件标记）
-                  </label>
+                  <div className="keymap-hero">
+                    <div className="keymap-hero-copy">
+                      <h4>按键映射工作台</h4>
+                      <p className="keymap-hint">
+                        {keymapMode ? '映射运行中，按 ~ 立即退出当前方案。' : '编辑模式下可直接拖动画面标记，完成后按 ~ 进入映射。'}
+                      </p>
+                    </div>
+                    <span className={`keymap-mode-badge${keymapMode ? ' keymap-mode-badge--active' : ''}`}>
+                      {keymapMode ? '运行中' : '编辑中'}
+                    </span>
+                  </div>
+                  <div className="keymap-status-grid">
+                    <article className="keymap-status-card">
+                      <span className="keymap-status-label">当前控件</span>
+                      <strong>{keymapScheme.controls.length}</strong>
+                      <p>{keymapScheme.controls.length ? '已添加映射节点，可继续调整布局。' : '还没有控件，先从下方快速添加开始。'}</p>
+                    </article>
+                    <article className="keymap-status-card">
+                      <span className="keymap-status-label">画面标记</span>
+                      <strong>{showKeymapOverlay ? '已显示' : '已隐藏'}</strong>
+                      <label className="setting-toggle keymap-overlay-toggle">
+                        <input
+                          type="checkbox"
+                          checked={showKeymapOverlay}
+                          onChange={(e) => setShowKeymapOverlay(e.target.checked)}
+                        />
+                        按钮显示（画面上显示映射控件标记）
+                      </label>
+                    </article>
+                  </div>
                   <KeymapEditor scheme={keymapScheme} onChange={handleKeymapChange} />
                 </div>
               ) : (
