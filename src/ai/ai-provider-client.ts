@@ -2,13 +2,15 @@ import type { AiMessage, AiMessageContentPart, AiProviderConfig, AiProviderKind,
 import { extractTextDeltaFromSseLine } from './stream-parser'
 
 type Fetcher = typeof fetch
+type RequestTarget = { url: string; headers: Record<string, string> }
 
 export class AiProviderClient {
   constructor(private readonly fetcher: Fetcher = defaultFetcher) {}
 
   async fetchModels(config: AiProviderConfig): Promise<string[]> {
-    const response = await this.fetcher(`${normalizeBaseUrl(config.baseUrl)}/models`, {
-      headers: buildHeaders(config),
+    const target = buildRequestTarget(`${normalizeBaseUrl(config.baseUrl)}/models`, config)
+    const response = await this.fetcher(target.url, {
+      headers: target.headers,
     })
     if (!response.ok) throw new Error(`${response.status}`)
 
@@ -19,10 +21,11 @@ export class AiProviderClient {
   }
 
   async streamText({ config, messages, signal, onDelta }: StreamTextRequest): Promise<void> {
-    const provider = getProviderKind(config.baseUrl)
-    const response = await this.fetcher(buildStreamUrl(config.baseUrl, provider), {
+    const provider = getProviderKind(config)
+    const target = buildRequestTarget(buildStreamUrl(config.baseUrl, provider), config)
+    const response = await this.fetcher(target.url, {
       method: 'POST',
-      headers: buildHeaders(config),
+      headers: target.headers,
       signal,
       body: JSON.stringify(buildStreamBody(config, messages, provider)),
     })
@@ -55,8 +58,13 @@ export class AiProviderClient {
 
 const defaultFetcher: Fetcher = (input, init) => globalThis.fetch.call(globalThis, input, init)
 
-export function getProviderKind(baseUrl: string): AiProviderKind {
-  return baseUrl.includes('anthropic.com') ? 'anthropic' : 'openai-compatible'
+export function getProviderKind(config: Pick<AiProviderConfig, 'baseUrl' | 'model'>): AiProviderKind {
+  if (config.baseUrl.includes('anthropic.com')) return 'anthropic'
+  if (config.baseUrl.includes('opencode.ai/zen/')) {
+    if (isAnthropicModel(config.model)) return 'anthropic'
+    if (isResponsesModel(config.model)) return 'openai-responses'
+  }
+  return 'openai-compatible'
 }
 
 function normalizeBaseUrl(baseUrl: string): string {
@@ -64,12 +72,14 @@ function normalizeBaseUrl(baseUrl: string): string {
 }
 
 function buildStreamUrl(baseUrl: string, provider: AiProviderKind): string {
-  return `${normalizeBaseUrl(baseUrl)}/${provider === 'anthropic' ? 'messages' : 'chat/completions'}`
+  if (provider === 'anthropic') return `${normalizeBaseUrl(baseUrl)}/messages`
+  if (provider === 'openai-responses') return `${normalizeBaseUrl(baseUrl)}/responses`
+  return `${normalizeBaseUrl(baseUrl)}/chat/completions`
 }
 
 function buildHeaders(config: AiProviderConfig): Record<string, string> {
   const headers: Record<string, string> = { 'content-type': 'application/json' }
-  if (getProviderKind(config.baseUrl) === 'anthropic') {
+  if (getProviderKind(config) === 'anthropic') {
     headers['x-api-key'] = config.apiKey
     headers['anthropic-version'] = '2023-06-01'
   } else {
@@ -79,6 +89,18 @@ function buildHeaders(config: AiProviderConfig): Record<string, string> {
 }
 
 function buildStreamBody(config: AiProviderConfig, messages: AiMessage[], provider: AiProviderKind) {
+  if (provider === 'openai-responses') {
+    return {
+      model: config.model || 'gpt-4.1-mini',
+      max_output_tokens: config.maxTokens ?? 2048,
+      stream: true,
+      input: messages.map((message) => ({
+        role: message.role,
+        content: transformResponsesContent(message.content),
+      })),
+    }
+  }
+
   return {
     model: config.model || (provider === 'anthropic' ? 'claude-haiku-4-5-20251001' : 'gpt-3.5-turbo'),
     max_tokens: config.maxTokens ?? 2048,
@@ -93,6 +115,11 @@ function buildStreamBody(config: AiProviderConfig, messages: AiMessage[], provid
 function transformMessageContent(content: AiMessage['content'], provider: AiProviderKind) {
   if (typeof content === 'string') return content
   return content.map((part) => transformContentPart(part, provider))
+}
+
+function transformResponsesContent(content: AiMessage['content']) {
+  if (typeof content === 'string') return [{ type: 'input_text', text: content }]
+  return content.map((part) => transformResponsesContentPart(part))
 }
 
 function transformContentPart(part: AiMessageContentPart, provider: AiProviderKind) {
@@ -114,6 +141,43 @@ function transformContentPart(part: AiMessageContentPart, provider: AiProviderKi
     type: 'image_url',
     image_url: { url: part.dataUrl },
   }
+}
+
+function transformResponsesContentPart(part: AiMessageContentPart) {
+  if (part.type === 'text') {
+    return {
+      type: 'input_text',
+      text: part.text,
+    }
+  }
+
+  return {
+    type: 'input_image',
+    image_url: part.dataUrl,
+  }
+}
+
+function buildRequestTarget(url: string, config: AiProviderConfig): RequestTarget {
+  const headers = buildHeaders(config)
+  if (!shouldUseSameOriginProxy(url)) return { url, headers }
+  return {
+    url: `/api/ai-provider?url=${encodeURIComponent(url)}`,
+    headers,
+  }
+}
+
+function shouldUseSameOriginProxy(url: string): boolean {
+  if (!/^https?:\/\//i.test(url)) return false
+  const hostname = globalThis.location?.hostname
+  return hostname === 'localhost' || hostname === '127.0.0.1'
+}
+
+function isAnthropicModel(model: string): boolean {
+  return /\bclaude\b/i.test(model)
+}
+
+function isResponsesModel(model: string): boolean {
+  return /\b(gpt|o1|o3|o4)\b/i.test(model)
 }
 
 function parseBase64DataUrl(dataUrl: string, fallbackMediaType?: string): { mediaType: string; data: string } {

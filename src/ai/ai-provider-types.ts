@@ -1,4 +1,4 @@
-export type AiProviderKind = 'anthropic' | 'openai-compatible'
+export type AiProviderKind = 'anthropic' | 'openai-compatible' | 'openai-responses'
 
 export interface AiProviderConfig {
   baseUrl: string

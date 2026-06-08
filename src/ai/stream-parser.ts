@@ -10,10 +10,8 @@ export function extractTextDeltaFromSseLine(line: string, provider: AiProviderKi
     const event = JSON.parse(data) as unknown
     if (!event || typeof event !== 'object') return ''
 
-    if (provider === 'anthropic') {
-      return readAnthropicDelta(event)
-    }
-
+    if (provider === 'anthropic') return readAnthropicDelta(event)
+    if (provider === 'openai-responses') return readOpenAiResponsesDelta(event)
     return readOpenAiCompatibleDelta(event)
   } catch {
     return ''
@@ -39,3 +37,9 @@ function readOpenAiCompatibleDelta(event: object): string {
   return typeof content === 'string' ? content : ''
 }
 
+function readOpenAiResponsesDelta(event: object): string {
+  const type = 'type' in event ? event.type : null
+  if (type !== 'response.output_text.delta') return ''
+  const delta = 'delta' in event ? event.delta : null
+  return typeof delta === 'string' ? delta : ''
+}

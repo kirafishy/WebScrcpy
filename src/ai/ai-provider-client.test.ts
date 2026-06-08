@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AiProviderClient } from './ai-provider-client'
 
 function streamResponse(lines: string[]) {
@@ -15,6 +15,13 @@ function streamResponse(lines: string[]) {
 }
 
 describe('AiProviderClient', () => {
+  let locationMock: { hostname: string }
+
+  beforeEach(() => {
+    locationMock = { hostname: 'localhost' }
+    vi.stubGlobal('location', locationMock)
+  })
+
   it('默认 fetcher 保持 window.fetch 的调用 receiver', async () => {
     const originalWindowFetch = window.fetch
     const windowLike = window as typeof window & { fetch: typeof fetch }
@@ -56,7 +63,7 @@ describe('AiProviderClient', () => {
     })
 
     expect(fetcher).toHaveBeenCalledWith(
-      'https://api.anthropic.com/v1/messages',
+      '/api/ai-provider?url=https%3A%2F%2Fapi.anthropic.com%2Fv1%2Fmessages',
       expect.objectContaining({
         method: 'POST',
         headers: expect.objectContaining({
@@ -120,7 +127,7 @@ describe('AiProviderClient', () => {
     })
 
     expect(fetcher).toHaveBeenCalledWith(
-      'https://example.com/v1/chat/completions',
+      '/api/ai-provider?url=https%3A%2F%2Fexample.com%2Fv1%2Fchat%2Fcompletions',
       expect.objectContaining({
         headers: expect.objectContaining({
           'content-type': 'application/json',
@@ -128,6 +135,112 @@ describe('AiProviderClient', () => {
         }),
       }),
     )
+    expect(onDelta).toHaveBeenCalledWith('hello')
+  })
+
+  it('开发态跨域模型列表请求走同源 proxy', async () => {
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(JSON.stringify({
+      data: [{ id: 'model-a' }],
+    })))
+    const client = new AiProviderClient(fetcher)
+
+    await expect(client.fetchModels({
+      baseUrl: 'https://opencode.ai/zen/v1',
+      apiKey: 'test-key',
+      model: '',
+    })).resolves.toEqual(['model-a'])
+
+    expect(fetcher).toHaveBeenCalledWith(
+      '/api/ai-provider?url=https%3A%2F%2Fopencode.ai%2Fzen%2Fv1%2Fmodels',
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          'content-type': 'application/json',
+          authorization: 'Bearer test-key',
+        }),
+      }),
+    )
+  })
+
+  it('OpenCode Zen 的 Claude 模型使用 messages endpoint 和 Anthropic headers', async () => {
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => streamResponse([
+      'data: {"type":"content_block_delta","delta":{"text":"你好"}}',
+      'data: [DONE]',
+    ]))
+    const onDelta = vi.fn()
+    const client = new AiProviderClient(fetcher)
+
+    await client.streamText({
+      config: {
+        baseUrl: 'https://opencode.ai/zen/v1',
+        apiKey: 'test-key',
+        model: 'opencode/claude-sonnet-4-5',
+      },
+      messages: [{ role: 'user', content: 'hi' }],
+      onDelta,
+    })
+
+    expect(fetcher).toHaveBeenCalledWith(
+      '/api/ai-provider?url=https%3A%2F%2Fopencode.ai%2Fzen%2Fv1%2Fmessages',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({
+          'content-type': 'application/json',
+          'x-api-key': 'test-key',
+          'anthropic-version': '2023-06-01',
+        }),
+      }),
+    )
+    expect(onDelta).toHaveBeenCalledWith('你好')
+  })
+
+  it('OpenCode Zen 的 GPT 模型使用 responses endpoint 和 Responses body', async () => {
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => streamResponse([
+      'data: {"type":"response.output_text.delta","delta":"hello"}',
+      'data: {"type":"response.completed"}',
+    ]))
+    const onDelta = vi.fn()
+    const client = new AiProviderClient(fetcher)
+
+    await client.streamText({
+      config: {
+        baseUrl: 'https://opencode.ai/zen/v1',
+        apiKey: 'test-key',
+        model: 'opencode/gpt-5.5',
+      },
+      messages: [{
+        role: 'user',
+        content: [
+          { type: 'text', text: '观察屏幕' },
+          { type: 'image', dataUrl: 'data:image/png;base64,abc123', mediaType: 'image/png' },
+        ],
+      }],
+      onDelta,
+    })
+
+    expect(fetcher).toHaveBeenCalledWith(
+      '/api/ai-provider?url=https%3A%2F%2Fopencode.ai%2Fzen%2Fv1%2Fresponses',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({
+          'content-type': 'application/json',
+          authorization: 'Bearer test-key',
+        }),
+      }),
+    )
+
+    const [, requestInit] = fetcher.mock.calls[0]
+    expect(JSON.parse(String(requestInit?.body))).toEqual({
+      model: 'opencode/gpt-5.5',
+      max_output_tokens: 2048,
+      stream: true,
+      input: [{
+        role: 'user',
+        content: [
+          { type: 'input_text', text: '观察屏幕' },
+          { type: 'input_image', image_url: 'data:image/png;base64,abc123' },
+        ],
+      }],
+    })
     expect(onDelta).toHaveBeenCalledWith('hello')
   })
 
@@ -167,5 +280,28 @@ describe('AiProviderClient', () => {
       apiKey: 'test-key',
       model: '',
     })).resolves.toEqual(['model-a', 'model-b'])
+  })
+
+  it('非 localhost 环境保持直连 provider URL', async () => {
+    locationMock.hostname = 'webscrcpy.example.com'
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(JSON.stringify({
+      data: [{ id: 'model-a' }],
+    })))
+    const client = new AiProviderClient(fetcher)
+
+    await expect(client.fetchModels({
+      baseUrl: 'https://example.com/v1',
+      apiKey: 'test-key',
+      model: '',
+    })).resolves.toEqual(['model-a'])
+
+    expect(fetcher).toHaveBeenCalledWith(
+      'https://example.com/v1/models',
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          authorization: 'Bearer test-key',
+        }),
+      }),
+    )
   })
 })
