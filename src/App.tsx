@@ -25,7 +25,8 @@ import { AppLayout } from './components/AppLayout'
 import { FileTree } from './components/FileTree'
 import { KeymapEditor } from './components/KeymapEditor'
 import { KeymapOverlay } from './components/KeymapOverlay'
-import { AiChat } from './components/AiChat'
+import { AiChat, type AgentChatConfig } from './components/AiChat'
+import type { AgentDeviceTarget } from './agent/device-agent-adapter'
 import { GroupView } from './components/GroupView'
 import { GroupController } from './group/GroupController'
 import { KeymapBridge } from './keymap/keymap-bridge'
@@ -91,6 +92,13 @@ export function App({ deviceTransport, configStore }: AppProps) {
   const [keymapScheme, setKeymapScheme] = useState<KeymapScheme>({ id: 'default', name: '默认', controls: [] })
   const [keymapMode, setKeymapMode] = useState(false)
   const [showKeymapOverlay, setShowKeymapOverlay] = useState(true)
+  const [agentConfig, setAgentConfig] = useState<AgentChatConfig>(() => ({
+    enabled: localStorage.getItem('ai-agent-enabled') === 'true',
+    visionEnabled: localStorage.getItem('ai-agent-vision-enabled') === 'true',
+    autoExecute: false,
+    autoConfirmSafeActions: false,
+    includeScreenTree: false,
+  }))
   const [hotkeys, setHotkeys] = useState<HotkeyConfig>(() => {
     try { return JSON.parse(localStorage.getItem('hotkeys') ?? '') as HotkeyConfig } catch { return DEFAULT_HOTKEYS }
   })
@@ -313,6 +321,15 @@ export function App({ deviceTransport, configStore }: AppProps) {
     clipboardSyncRef.current = next
   }
 
+  function updateAgentConfig(patch: Partial<AgentChatConfig>) {
+    setAgentConfig((prev) => {
+      const next = { ...prev, ...patch }
+      localStorage.setItem('ai-agent-enabled', String(next.enabled))
+      localStorage.setItem('ai-agent-vision-enabled', String(next.visionEnabled))
+      return next
+    })
+  }
+
   // 取第一台支持 getAdb 的已连接设备创建文件服务
   const fileService = useMemo(() => {
     for (const entry of devices.values()) {
@@ -518,6 +535,48 @@ export function App({ deviceTransport, configStore }: AppProps) {
           <input type="checkbox" checked={clipboardSync} onChange={handleToggleClipboardSync} />
           剪贴板同步（设备↔电脑）
         </label>
+        <h3 className="settings-subtitle">AI Agent</h3>
+        <label className="setting-toggle">
+          <input
+            type="checkbox"
+            checked={agentConfig.enabled}
+            onChange={(e) => updateAgentConfig({ enabled: e.target.checked })}
+          />
+          启用 Agent 控制
+        </label>
+        <label className="setting-toggle">
+          <input
+            type="checkbox"
+            checked={agentConfig.visionEnabled}
+            onChange={(e) => updateAgentConfig({ visionEnabled: e.target.checked })}
+          />
+          当前模型支持图像输入
+        </label>
+        <label className="setting-toggle">
+          <input
+            type="checkbox"
+            checked={agentConfig.autoExecute}
+            onChange={(e) => updateAgentConfig({ autoExecute: e.target.checked })}
+          />
+          自动执行
+        </label>
+        <label className="setting-toggle">
+          <input
+            type="checkbox"
+            checked={agentConfig.autoConfirmSafeActions}
+            disabled={!agentConfig.autoExecute}
+            onChange={(e) => updateAgentConfig({ autoConfirmSafeActions: e.target.checked })}
+          />
+          自动确认普通确认动作
+        </label>
+        <label className="setting-toggle">
+          <input
+            type="checkbox"
+            checked={agentConfig.includeScreenTree}
+            onChange={(e) => updateAgentConfig({ includeScreenTree: e.target.checked })}
+          />
+          发送脱敏控件文本上下文
+        </label>
         <h3 className="settings-subtitle">快捷键</h3>
         <HotkeySettings hotkeys={hotkeys} onChange={setHotkeys} onRecordingChange={setHotkeyRecording} />
       </section>
@@ -545,6 +604,17 @@ export function App({ deviceTransport, configStore }: AppProps) {
 
   const deviceEntries = [...devices.entries()]
   const isMultiDevice = deviceEntries.length > 1
+  const currentMirrorEntry = mirrorSerial ? devices.get(mirrorSerial) : undefined
+  const agentDeviceTarget: AgentDeviceTarget | undefined = !isMultiDevice && mirrorSerial && scrcpyState === 'streaming' && canvasRef.current && sessionRef.current && currentMirrorEntry
+    ? {
+        serial: mirrorSerial,
+        label: currentMirrorEntry.info.model,
+        session: sessionRef.current,
+        canvas: canvasRef.current,
+        connection: currentMirrorEntry.connection,
+      }
+    : undefined
+  const agentTargetUnavailableReason = isMultiDevice ? '请选择当前投屏设备。' : '连接并开始投屏后可用。'
 
   const center = isMultiDevice ? (
     <GroupView
@@ -626,7 +696,14 @@ export function App({ deviceTransport, configStore }: AppProps) {
                 />
               )
             )}
-            {rightTab === 'ai' && <AiChat />}
+            {rightTab === 'ai' && (
+              <AiChat
+                agentDeviceTarget={agentDeviceTarget}
+                agentTargetUnavailableReason={agentTargetUnavailableReason}
+                scrcpyState={scrcpyState}
+                agentConfig={agentConfig}
+              />
+            )}
             {rightTab === 'keymap' && (
               mirrorSerial ? (
                 <div className="keymap-tab">

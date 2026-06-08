@@ -117,10 +117,11 @@ describe('App', () => {
     expect(layout).toHaveAttribute('data-left', 'closed')
     const deviceRegion = screen.getByRole('region', { name: '设备连接' })
     expect(within(deviceRegion).getByLabelText('设备区块图标')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Unity 展开左栏' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Unity 折叠左栏' })).toBeInTheDocument()
+    const expandLeftButton = screen.getByRole('button', { name: 'Unity 展开左栏' })
+    expect(expandLeftButton).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Unity 折叠左栏' })).not.toBeInTheDocument()
 
-    await user.click(within(deviceRegion).getByRole('button', { name: '设备' }))
+    await user.click(expandLeftButton)
     expect(layout).toHaveAttribute('data-left', 'open')
 
     await user.selectOptions(themeSelect, 'light')
