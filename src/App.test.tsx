@@ -1,7 +1,10 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AdbConnection } from './adb/transport'
+import type { DeviceInfo } from './adb/types'
 import { App } from './App'
+import type { ConfigStore } from './storage/config-store'
 
 function mockColorScheme(prefersDark = false) {
   Object.defineProperty(window, 'matchMedia', {
@@ -37,11 +40,40 @@ function mockUnityNarrowViewport() {
   })
 }
 
+const fakeDevice: DeviceInfo = {
+  serial: 'ABC123',
+  model: 'Pixel 9',
+  androidVersion: '15',
+}
+
+function createMockConnection(info: DeviceInfo): AdbConnection {
+  return {
+    serial: info.serial,
+    getDeviceInfo: vi.fn(async () => info),
+    shell: vi.fn(async () => ''),
+    disconnect: vi.fn(async () => {}),
+    onDisconnect: vi.fn(),
+    getAdb: vi.fn(() => undefined),
+  }
+}
+
+function createMockConfigStore(): ConfigStore {
+  return {
+    getDeviceConfig: vi.fn(async () => undefined),
+    saveDeviceConfig: vi.fn(async () => {}),
+    listDeviceConfigs: vi.fn(async () => []),
+    deleteDeviceConfig: vi.fn(async () => {}),
+    getKeymaps: vi.fn(async () => []),
+    saveKeymaps: vi.fn(async () => {}),
+  }
+}
+
 describe('App', () => {
   beforeEach(() => {
     localStorage.clear()
     delete document.documentElement.dataset.theme
     delete document.documentElement.dataset.themeMode
+    vi.useRealTimers()
     vi.restoreAllMocks()
     mockColorScheme(false)
   })
@@ -72,6 +104,30 @@ describe('App', () => {
 
     expect(requestDevice).toHaveBeenCalledOnce()
   })
+
+  it('首次连接遇到 Connection closed unexpectedly 时会延迟自动重连一次', async () => {
+    const user = userEvent.setup()
+    const connection = createMockConnection(fakeDevice)
+    const requestDevice = vi
+      .fn<() => Promise<AdbConnection>>()
+      .mockRejectedValueOnce(new Error('Connection closed unexpectedly'))
+      .mockResolvedValueOnce(connection)
+
+    render(
+      <App
+        deviceTransport={{ requestDevice }}
+        configStore={createMockConfigStore()}
+      />,
+    )
+
+    await user.click(screen.getByRole('button', { name: '连接设备' }))
+    expect(requestDevice).toHaveBeenCalledTimes(1)
+
+    await waitFor(() => {
+      expect(requestDevice).toHaveBeenCalledTimes(2)
+    }, { timeout: 1500 })
+    expect(await screen.findByText('Pixel 9')).toBeInTheDocument()
+  }, 10000)
 
   it('右侧文件空状态提示连接设备后浏览文件', () => {
     render(<App />)

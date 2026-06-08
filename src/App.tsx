@@ -39,6 +39,7 @@ import { DEFAULT_HOTKEYS, type HotkeyConfig } from './hotkeys/types'
 import { useHotkeys } from './hotkeys/useHotkeys'
 import { HotkeySettings } from './hotkeys/HotkeySettings'
 import { showToast } from './components/Toast'
+import { mapErrorToDeviceError } from './adb/transport'
 import './styles.css'
 
 type AppProps = {
@@ -59,6 +60,8 @@ interface EmptyStateProps {
   action?: ReactNode
   compact?: boolean
 }
+
+const CONNECT_RETRY_DELAY_MS = 300
 
 function EmptyState({ icon: Icon, title, description, action, compact }: EmptyStateProps) {
   return (
@@ -154,8 +157,7 @@ export function App({ deviceTransport, configStore }: AppProps) {
     setConnecting(true)
     setDeviceError(null)
     try {
-      const connection = await deviceTransport.requestDevice()
-      const info = await connection.getDeviceInfo()
+      const { connection, info } = await connectDeviceWithRetry(deviceTransport)
       const existing = devices.get(info.serial)
       if (existing) {
         await existing.connection.disconnect().catch((error) => console.warn('[断开旧连接失败]', error))
@@ -186,7 +188,7 @@ export function App({ deviceTransport, configStore }: AppProps) {
           void handleStartMirror(info.serial, SCRCPY_DEFAULT_OPTIONS, connection)
         })
     } catch (error) {
-      setDeviceError(error as DeviceError)
+      setDeviceError(mapErrorToDeviceError(error))
     } finally {
       setConnecting(false)
     }
@@ -779,6 +781,39 @@ export function App({ deviceTransport, configStore }: AppProps) {
       onRightOpenChange={setRightOpen}
     />
   )
+}
+
+async function connectDeviceWithRetry(deviceTransport: AdbTransportService): Promise<{ connection: AdbConnection; info: DeviceInfo }> {
+  try {
+    return await connectDeviceOnce(deviceTransport)
+  } catch (error) {
+    if (!shouldRetryClosedConnection(error)) {
+      throw error
+    }
+    await wait(CONNECT_RETRY_DELAY_MS)
+    return connectDeviceOnce(deviceTransport)
+  }
+}
+
+async function connectDeviceOnce(deviceTransport: AdbTransportService): Promise<{ connection: AdbConnection; info: DeviceInfo }> {
+  const connection = await deviceTransport.requestDevice()
+  try {
+    const info = await connection.getDeviceInfo()
+    return { connection, info }
+  } catch (error) {
+    await connection.disconnect().catch(() => {})
+    throw error
+  }
+}
+
+function shouldRetryClosedConnection(error: unknown): boolean {
+  return error instanceof Error && error.message.toLowerCase().includes('connection closed unexpectedly')
+}
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms)
+  })
 }
 
 function formatError(error: unknown): string {
