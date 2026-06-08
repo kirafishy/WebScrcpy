@@ -24,4 +24,18 @@ describe('styles.css', () => {
     expect(styles).toMatch(/@media \(max-width: 1180px\)[\s\S]*\[data-theme="unity"\]\.app-layout--unity-shell > \.app-layout-center\s*\{[^}]*grid-row:\s*2\b/)
     expect(styles).toMatch(/@media \(max-width: 1180px\)[\s\S]*\[data-theme="unity"\]\.app-layout--unity-shell > \.app-layout-left,[\s\S]*top:\s*58px;[\s\S]*bottom:\s*0;/)
   })
+
+  it('Unity 左栏收起后只保留区块图标', () => {
+    expect(styles).toMatch(/\[data-theme="unity"\] \.device-section > h2,[\s\S]*display:\s*flex;/)
+    expect(styles).toMatch(/\[data-theme="unity"\] \.device-section > h2,[\s\S]*align-items:\s*center;/)
+    expect(styles).toMatch(/\[data-theme="unity"\]\.app-layout--unity-shell\[data-left='closed'\] \.device-section > h2,[\s\S]*font-size:\s*0;/)
+    expect(styles).toMatch(/\[data-theme="unity"\]\.app-layout--unity-shell\[data-left='closed'\] \.left-activity-bar-item > svg\s*\{[\s\S]*width:\s*18px;/)
+    expect(styles).toMatch(/\[data-theme="unity"\]\.app-layout--unity-shell\[data-left='closed'\] \.device-section > :not\(h2\),[\s\S]*display:\s*none;/)
+  })
+
+  it('Unity 折叠栏按钮沿用右栏 activity bar 形状', () => {
+    expect(styles).toMatch(/\[data-theme="unity"\]\.app-layout--unity-shell\[data-left='closed'\] \.left-activity-bar-item\s*\{[\s\S]*width:\s*36px;/)
+    expect(styles).toMatch(/\[data-theme="unity"\]\.app-layout--unity-shell\[data-left='closed'\] \.left-activity-bar-item\s*\{[\s\S]*border-radius:\s*8px;/)
+    expect(styles).toMatch(/\[data-theme="unity"\] \.right-activity-bar \{[\s\S]*box-sizing:\s*border-box;/)
+  })
 })

@@ -477,7 +477,12 @@ export function App({ deviceTransport, configStore }: AppProps) {
   const left = (
     <div className="panel-left">
       <section className="device-section" aria-label="设备连接">
-        <h2>设备</h2>
+        <h2>
+          <button type="button" className="left-activity-bar-item" aria-label="设备">
+            <MonitorSmartphone size={14} aria-label="设备区块图标" />
+          </button>
+          <span>设备</span>
+        </h2>
         {/* 连接设备：全宽蓝色按钮 */}
         <DevicePicker onConnect={handleConnect} connecting={connecting} error={deviceError} />
         <div className="device-list">
@@ -502,7 +507,12 @@ export function App({ deviceTransport, configStore }: AppProps) {
       </section>
 
       <section className="settings-section" aria-label="设置">
-        <h2><Settings size={14} aria-hidden="true" /> 设置</h2>
+        <h2>
+          <button type="button" className="left-activity-bar-item" aria-label="设置">
+            <Settings size={14} aria-hidden="true" />
+          </button>
+          <span>设置</span>
+        </h2>
         <ThemeSelect mode={themeMode} onChange={setThemeMode} />
         <label className="setting-toggle">
           <input type="checkbox" checked={clipboardSync} onChange={handleToggleClipboardSync} />
@@ -514,7 +524,12 @@ export function App({ deviceTransport, configStore }: AppProps) {
 
       {mirrorSerial && scrcpyState === 'streaming' && (
         <section className="mirror-controls" aria-label="投屏控制">
-          <h2>投屏控制</h2>
+          <h2>
+            <button type="button" className="left-activity-bar-item" aria-label="投屏控制">
+              <Fullscreen size={14} aria-hidden="true" />
+            </button>
+            <span>投屏控制</span>
+          </h2>
           <div className="mirror-controls-btns">
             <button type="button" onClick={handleFullscreen} className="btn-fullscreen">
               <Fullscreen size={15} aria-hidden="true" /> 全屏

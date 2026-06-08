@@ -534,6 +534,20 @@ button:disabled {
   color: var(--text-main);
 }
 
+.left-activity-bar-item {
+  width: 18px;
+  height: 18px;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  pointer-events: none;
+}
+
 /* 左栏右上角内嵌按钮 */
 .app-layout-toggle--left-inside {
   opacity: 1;
@@ -1563,6 +1577,48 @@ button.device-card-disconnect-btn:hover:not(:disabled) .device-card-disconnect-t
   color: var(--text-main);
 }
 
+.ai-chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.ai-chat-title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-main);
+}
+
+.ai-chat-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--panel-card) 88%, transparent);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.ai-chat-clear-btn:hover:not(:disabled) {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 34%, var(--border));
+  background: color-mix(in srgb, var(--danger) 7%, var(--panel-card));
+}
+
+.ai-chat-clear-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .ai-messages {
   flex: 1;
   min-height: 0;
@@ -2395,6 +2451,9 @@ button.device-card-disconnect-btn:hover:not(:disabled) .device-card-disconnect-t
 [data-theme="unity"] .mirror-controls > h2,
 [data-theme="unity"] .right-panel-header {
   min-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: -12px -12px 12px;
   padding: 9px 13px;
   border-bottom: 1px solid var(--border);
@@ -2404,6 +2463,15 @@ button.device-card-disconnect-btn:hover:not(:disabled) .device-card-disconnect-t
   font-weight: 700;
   letter-spacing: 0.045em;
   text-transform: uppercase;
+}
+
+[data-theme="unity"].app-layout--unity-shell[data-left='closed'] > .app-layout-left {
+  padding: 0;
+  pointer-events: none;
+}
+
+[data-theme="unity"].app-layout--unity-shell[data-left='closed'] > .app-layout-left .app-layout-panel-body {
+  display: none;
 }
 
 [data-theme="unity"] .right-panel-header {
@@ -2562,6 +2630,10 @@ button.device-card-disconnect-btn:hover:not(:disabled) .device-card-disconnect-t
   animation: unity-record-ring 1600ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
+[data-theme="unity"].app-layout--unity-shell[data-right='closed'] > .app-layout-right {
+  padding: 0;
+}
+
 [data-theme="unity"] .right-layout-container {
   gap: 10px;
 }
@@ -2583,6 +2655,7 @@ button.device-card-disconnect-btn:hover:not(:disabled) .device-card-disconnect-t
 [data-theme="unity"] .right-activity-bar {
   width: 52px;
   min-width: 52px;
+  box-sizing: border-box;
   gap: 8px;
   padding: 9px 7px;
   border: 1px solid var(--border);

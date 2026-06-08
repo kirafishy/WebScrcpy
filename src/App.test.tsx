@@ -53,6 +53,8 @@ describe('App', () => {
     const settings = screen.getByRole('region', { name: '设置' })
     expect(within(settings).getByLabelText('主题')).toHaveValue('unity')
     expect(screen.queryByRole('button', { name: /当前主题/ })).not.toBeInTheDocument()
+    const deviceRegion = screen.getByRole('region', { name: '设备连接' })
+    expect(within(deviceRegion).getByLabelText('设备区块图标')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '连接设备' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '检查 Companion' })).not.toBeInTheDocument()
     expect(screen.queryByText(/Companion/i)).not.toBeInTheDocument()
@@ -113,10 +115,12 @@ describe('App', () => {
 
     await user.click(screen.getByRole('button', { name: 'Unity 折叠左栏' }))
     expect(layout).toHaveAttribute('data-left', 'closed')
-    expect(screen.getByRole('button', { name: 'Unity 展开左栏' })).toBeInTheDocument()
+    const deviceRegion = screen.getByRole('region', { name: '设备连接' })
+    expect(within(deviceRegion).getByLabelText('设备区块图标')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Unity 展开左栏' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Unity 折叠左栏' })).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Unity 展开左栏' }))
+    await user.click(within(deviceRegion).getByRole('button', { name: '设备' }))
     expect(layout).toHaveAttribute('data-left', 'open')
 
     await user.selectOptions(themeSelect, 'light')
@@ -134,6 +138,24 @@ describe('App', () => {
     expect(layout).toHaveAttribute('data-theme-mode', 'follow')
     expect(layout).toHaveAttribute('data-theme', 'light')
     expect(localStorage.getItem('themeMode')).toBe('follow')
+  })
+
+  it('Unity 右栏收起后保留完整 activity bar 作为展开入口', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    const layout = screen.getByTestId('app-layout')
+    await user.click(screen.getByRole('button', { name: '折叠右栏' }))
+
+    expect(layout).toHaveAttribute('data-right', 'closed')
+    expect(screen.queryByRole('button', { name: '展开右栏' })).not.toBeInTheDocument()
+    const activityBar = screen.getByRole('tablist')
+    expect(activityBar).toHaveClass('right-activity-bar')
+    expect(within(activityBar).getByRole('tab', { name: 'AI 助手' })).toBeInTheDocument()
+
+    await user.click(within(activityBar).getByRole('tab', { name: 'AI 助手' }))
+    expect(layout).toHaveAttribute('data-right', 'open')
+    expect(within(activityBar).getByRole('tab', { name: 'AI 助手' })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('Unity 窄屏首屏默认收起左右抽屉', async () => {

@@ -320,3 +320,37 @@ QtScrcpy 全量蓝图推进，一次 UI 重构 + 四项功能，全部 TDD：
 - `npm test -- src/App.test.tsx tests/styles.test.ts` 通过（2 files / 8 tests）。
 - `npm test` 通过（33 files / 208 tests；jsdom 输出 navigation/toBlob 未实现提示，但退出码为 0）。
 - `npm run build` 通过。
+
+## 2026-06-08: Unity 左栏区块图标折叠态修复
+
+### 完成内容
+- 在左侧“设备”区块标题前新增 `MonitorSmartphone` 图标，与“设置”标题图标风格对齐。
+- 调整 Unity 左栏区块标题为 flex 行布局，保证标题图标与文字在展开态稳定对齐。
+- 修复 Unity 左栏折叠态展示：设备、设置和投屏控制区块只保留标题图标，隐藏区块正文和标题文字，避免 58px 窄列里挤出按钮与表单。
+- 补充 `App.test.tsx` 与 `tests/styles.test.ts` 回归测试，覆盖设备区块图标存在、折叠后图标保留、区块正文隐藏 CSS。
+
+### 架构决策
+- 折叠态只通过 Unity shell CSS 控制显示密度，不改动设备连接、主题设置或投屏控制业务组件 owner。
+- 左栏 58px 窄列继续作为 Unity shell 的 collapsed rail；区块标题图标是该 rail 的唯一可见信息层。
+
+### 验证
+- 先运行 `npm test -- src/App.test.tsx tests/styles.test.ts` 观察新增测试失败（缺少设备区块图标与折叠态 CSS），再完成最小实现后通过（2 files / 9 tests）。
+- `npm test` 通过（33 files / 209 tests；jsdom 输出 navigation/toBlob 未实现提示，但退出码为 0）。
+- `npm run build` 通过。
+
+## 2026-06-08: Unity 左右栏折叠交互修复
+
+### 完成内容
+- 移除 Unity 折叠态中栏外侧 `Unity 展开左栏` 按钮，左栏收起后不再暴露该可访问性名称。
+- 将左栏收起后的设备、设置、投屏控制图标变成可点击的 activity bar 风格按钮，点击任一可见按钮即可展开左栏。
+- 右栏收起后不再渲染额外 `展开右栏` 浮动按钮，完整保留 `right-activity-bar` 作为展开入口。
+- 修复 Unity 右栏收起态 padding 裁切问题，为 `right-activity-bar` 增加 `box-sizing: border-box`，并在右栏收起时归零容器 padding。
+
+### 架构决策
+- 左栏展开折叠状态仍由 `AppLayout` 统一拥有；业务区块只提供图标按钮语义，避免设备/设置组件直接管理 layout 状态。
+- 右栏展开 owner 继续是 `right-activity-bar` 的 tab 点击逻辑，不再保留重复的外侧展开按钮。
+
+### 验证
+- 先运行 `npm test -- src/App.test.tsx tests/styles.test.ts` 观察新增测试失败（旧 `Unity 展开左栏` / `展开右栏` 仍存在，左栏 rail 样式缺失），再完成最小实现后通过（2 files / 11 tests）。
+- `npm test` 通过（33 files / 211 tests；jsdom 输出 navigation/toBlob 未实现提示，但退出码为 0）。
+- `npm run build` 通过。

@@ -67,6 +67,8 @@
         "ThemeSwitch 顶部循环按钮已退役，避免双入口",
         "Unity shell 顶部运行指标、底部状态栏、Unity chip 和全局 actions 已退役，中栏与右栏向上扩展占位",
         "Unity 品牌标识已从文字 WS 改为 lucide 图标，左栏折叠后保留可见折叠按钮",
+        "Unity 左侧设备标题已补充图标，左栏折叠后设备、设置和投屏控制区块只显示图标",
+        "Unity 左栏折叠后的区块图标按钮可直接展开左栏，右栏折叠后完整保留 right-activity-bar 作为展开入口",
         "npm test 排除 .claude/** 临时 worktree，当前仓库验证不再被历史隔离测试污染"
       ],
       "remaining": [],

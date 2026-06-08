@@ -89,8 +89,8 @@ export function AppLayout({
             <button
               type="button"
               className="unity-icon-btn unity-brand-toggle"
-              onClick={() => setLeftOpen(false)}
-              aria-label="Unity 折叠左栏"
+              onClick={() => setLeftOpen((open) => !open)}
+              aria-label={leftOpen ? 'Unity 折叠左栏' : 'Unity 展开左栏'}
             >
               <PanelCollapseIcon side="left" />
             </button>
@@ -114,14 +114,14 @@ export function AppLayout({
 
       {/* 中栏 */}
       <section className="app-layout-center">
-        {!leftOpen && (
+        {!leftOpen && !isUnityTheme && (
           <button type="button" className="app-layout-toggle app-layout-toggle--left-outside"
-            onClick={() => setLeftOpen(true)} aria-label={isUnityTheme ? 'Unity 展开左栏' : '展开左栏'}>
+            onClick={() => setLeftOpen(true)} aria-label="展开左栏">
             <PanelCollapseIcon side="right" />
           </button>
         )}
         {center}
-        {!isRightOpen && (
+        {!isRightOpen && !isUnityTheme && (
           <button type="button" className="app-layout-toggle app-layout-toggle--right-outside"
             onClick={() => toggleRightOpen(true)} aria-label="展开右栏">
             <PanelCollapseIcon side="left" />

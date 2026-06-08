@@ -4,9 +4,9 @@
 
 WebScrcpy 当前版本范围继续收敛为 USB / WebUSB / WebADB 主线。无线连接、Companion Helper、ADB proxy、本机 `adb devices` 扫描、LAN 访问和后台任务不属于当前版本可用功能、当前架构或近期待接线范围；这些内容仅作为未来路线图候选保留。
 
-最近完成：Unity 主题视觉与折叠修复，已删除底部状态栏和 chip，品牌标识改为图标，左栏折叠后顶部折叠按钮保持可见。
+最近完成：Unity 左右栏折叠交互修复。左栏折叠后不再显示 `Unity 展开左栏` 外侧按钮，设备/设置/投屏控制的可见图标按钮均可展开左栏；右栏折叠后不再显示额外 `展开右栏` 浮动按钮，完整保留 `right-activity-bar` 作为展开入口。
 
-最近提交：`0387512 chore(git): 忽略 docs 目录`
+最近提交：`f3c292c merge: 合入 Unity 主题设置修复`
 
 ## 已完成功能（当前版本范围）
 
@@ -23,30 +23,32 @@ WebScrcpy 当前版本范围继续收敛为 USB / WebUSB / WebADB 主线。无�
 - **多设备群控（部分完成）**：GroupView 网格/聚焦视图和 GroupController 骨架已完成；多设备同时投屏与广播操作 UI 仍需完整接线
 - **AI 对话**：Anthropic + OpenAI 兼容协议，自定义 baseURL，/models 获取模型列表，流式输出
 - **三栏布局**：左设备/设置，中投屏，右标签页，左右栏可折叠（claude.ai 风格按钮）
-- **主题设置**：默认 Unity 主题；左侧“设置”区块提供下拉菜单，可切换 Unity / 白天 / 黑夜 / 跟随系统；Unity shell 已移除顶部运行指标、底部状态栏、Unity chip 和顶部全局 actions，中栏和右栏向上扩展；左栏收缩后品牌区保留 58px 控制列，顶部折叠按钮保持显示
+- **主题设置**：默认 Unity 主题；左侧“设置”区块提供下拉菜单，可切换 Unity / 白天 / 黑夜 / 跟随系统；Unity shell 已移除顶部运行指标、底部状态栏、Unity chip 和顶部全局 actions，中栏和右栏向上扩展；左栏收缩后品牌区保留 58px 控制列，顶部折叠按钮保持显示；左栏折叠后区块图标按钮可展开，右栏折叠后完整保留 `right-activity-bar`
 - **Toast 系统**：全局浮动提示，用于文件操作、映射模式切换等
 
 ## 本次变更重点
 
 - `src/components/AppLayout.tsx`
-  - 删除 `unity-footer` 渲染。
-  - 删除 `unity-chip` 渲染。
-  - `unity-mark` 从文字 `WS` 改为 `MonitorSmartphone` 图标。
-  - Unity 品牌区折叠按钮常驻；按钮只负责折叠，展开仍由中栏外侧按钮负责，避免重复“展开左栏”可访问性名称。
+  - Unity 主题下不再渲染中栏外侧 `Unity 展开左栏` 按钮。
+  - Unity 主题下不再渲染中栏外侧 `展开右栏` 按钮，右栏展开交给 `right-activity-bar`。
+  - 左栏折叠时，点击左栏 rail 可统一展开左栏。
+- `src/App.tsx`
+  - 设备、设置、投屏控制标题图标改为 `left-activity-bar-item` 按钮。
+  - 展开态保留标题文字；折叠态只显示按钮图标。
 - `src/styles.css`
-  - Unity shell 删除底部 34px 行，背景网格和窄屏抽屉 bottom 改为贴底。
-  - 左栏折叠时 grid 第一列保留 58px，避免 `unity-brand` 被压成 0。
-  - 折叠态隐藏品牌图标和标题，保留可点击的品牌区折叠按钮。
-  - 清理 `unity-footer` 和 `unity-chip` 样式。
+  - 左栏折叠按钮采用右栏 activity bar 的 36px 方形、8px 圆角、边框与 hover 风格。
+  - 右栏折叠态归零右栏 padding，`right-activity-bar` 使用 `box-sizing: border-box`，避免 52px 折叠列裁切。
 - `src/App.test.tsx` / `tests/styles.test.ts`
-  - 补充回归测试覆盖 footer/chip/WS 删除、图标标识存在、折叠后按钮保留、CSS 退役 selector 不再出现。
+  - 按 TDD 先补失败回归测试，再实现最小修复。
+  - 覆盖左栏折叠图标点击展开、移除旧 Unity 展开 aria、右栏 activity bar 展开入口、折叠按钮样式。
 - `README.md` / `PROGRESS.md` / `feature-list.json`
-  - 同步记录本次 Unity 主题修复和验证结果。
+  - 同步记录本次 Unity 折叠交互修复和验证结果。
 
 ## 验证结果
 
-- `npm test -- src/App.test.tsx tests/styles.test.ts` 通过（2 files / 8 tests）。
-- `npm test` 通过（33 files / 208 tests；jsdom 输出 navigation/toBlob 未实现提示，但退出码为 0）。
+- RED：`npm test -- src/App.test.tsx tests/styles.test.ts` 失败，旧 `Unity 展开左栏` / `展开右栏` 仍存在，左栏 rail 样式缺失。
+- GREEN：`npm test -- src/App.test.tsx tests/styles.test.ts` 通过（2 files / 11 tests）。
+- `npm test` 通过（33 files / 211 tests；jsdom 输出 navigation/toBlob 未实现提示，但退出码为 0）。
 - `npm run build` 通过。
 
 ## ⚠️ 待真机验证（当前版本范围）
@@ -87,6 +89,7 @@ WebScrcpy 当前版本范围继续收敛为 USB / WebUSB / WebADB 主线。无�
 - **Git remote 未配置**：推送用 `git push https://github.com/kirafishy/WebScrcpy.git main`
 - **scrcpy-server.jar GPLv3**：不入库，`npm run fetch-server` 下载
 - **Vitest 范围**：`npm test` 排除 `.claude/**`，避免临时 worktree 中的历史测试污染当前仓库验证
+- **启动脚本**：当前项目没有 `init.ps1` / `init.sh`，以 `npm test` 和 `npm run build` 作为基础验证入口
 
 ## 启动
 

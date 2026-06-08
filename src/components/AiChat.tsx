@@ -1,4 +1,4 @@
-import { Bot, Send, Settings, Square } from 'lucide-react'
+import { Bot, Send, Settings, Square, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 interface Message { role: 'user' | 'assistant'; content: string; time?: string }
@@ -51,6 +51,14 @@ export function AiChat() {
     localStorage.setItem('ai-api-key', apiKey)
     localStorage.setItem('ai-model', model)
     setShowSettings(false)
+  }
+
+  function clearConversation() {
+    abortRef.current?.abort()
+    abortRef.current = null
+    setLoading(false)
+    setMessages([])
+    setInput('')
   }
 
   async function send() {
@@ -133,6 +141,20 @@ export function AiChat() {
 
   return (
     <div className="ai-chat">
+      <div className="ai-chat-header">
+        <h3 className="ai-chat-title">AI 对话</h3>
+        <button
+          type="button"
+          className="ai-chat-clear-btn"
+          onClick={clearConversation}
+          disabled={messages.length === 0 && !input.trim() && !loading}
+          title="清空对话"
+          aria-label="清空对话"
+        >
+          <Trash2 size={14} aria-hidden="true" />
+          <span>清空</span>
+        </button>
+      </div>
       <div className="ai-messages" ref={messagesRef}>
         {messages.length === 0 && (
           <section className="ai-empty-state" aria-label="AI 空对话">
