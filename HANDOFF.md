@@ -2,13 +2,15 @@
 
 ## 当前状态
 
-WebScrcpy 蓝图功能全部完成，189 个测试通过，build 成功。
-最近提交：`b7a5c56 feat: 完成蓝图全部功能并修复测试反馈`
+WebScrcpy 当前版本范围继续收敛为 USB / WebUSB / WebADB 主线。无线连接、Companion Helper、ADB proxy、本机 `adb devices` 扫描、LAN 访问和后台任务不属于当前版本可用功能、当前架构或近期待接线范围；这些内容仅作为未来路线图候选保留。
 
-## 已完成功能（全部）
+最近完成：Unity 主题视觉与折叠修复，已删除底部状态栏和 chip，品牌标识改为图标，左栏折叠后顶部折叠按钮保持可见。
+
+最近提交：`0387512 chore(git): 忽略 docs 目录`
+
+## 已完成功能（当前版本范围）
 
 - **连接**：WebUSB/WebADB（@yume-chan/adb 生态），连接即自动投屏
-- **WiFi 连接**：Companion Service WebSocket→TCP 代理，自动扫描 adb devices 列表
 - **投屏**：H.264 + WebCodecs + Canvas，画面等比撑满
 - **音频**：自研 WebCodecs AudioPlayer（Opus 48kHz/2ch），默认静音
 - **控制**：鼠标触控、键盘、滚轮、剪贴板双向同步
@@ -16,20 +18,41 @@ WebScrcpy 蓝图功能全部完成，189 个测试通过，build 成功。
 - **文件管理**：浏览/上传/下载/删除/APK 安装，进度 toast，隐藏文件，常用目录置顶
 - **录屏**：MediaRecorder 录画面+音频，下载 webm
 - **拖拽上传**：拖文件/APK，.apk 自动安装
-- **按键映射**：tap/joystick/FPS 引擎 + 可视化编辑器（录制按键模式）+
-  预设模板（PUBG/MOBA/FPS）+ JSON 导入导出 + IndexedDB 持久化 +
-  `~` 切换运行模式 + 按钮显示开关 + 一键清空 + 进入/退出 toast
+- **按键映射**：tap/joystick/FPS 引擎 + 可视化编辑器（录制按键模式）+ 预设模板（PUBG/MOBA/FPS）+ JSON 导入导出 + IndexedDB 持久化 + `~` 切换运行模式 + 按钮显示开关 + 一键清空 + 进入/退出 toast
 - **全局快捷键**：F9-F12 默认绑定截图/录屏/旋转/静音，可在设置录制自定义
-- **多设备群控**：多设备网格视图 + 聚焦切换 + GroupController 广播安全操作
+- **多设备群控（部分完成）**：GroupView 网格/聚焦视图和 GroupController 骨架已完成；多设备同时投屏与广播操作 UI 仍需完整接线
 - **AI 对话**：Anthropic + OpenAI 兼容协议，自定义 baseURL，/models 获取模型列表，流式输出
 - **三栏布局**：左设备/设置，中投屏，右标签页，左右栏可折叠（claude.ai 风格按钮）
+- **主题设置**：默认 Unity 主题；左侧“设置”区块提供下拉菜单，可切换 Unity / 白天 / 黑夜 / 跟随系统；Unity shell 已移除顶部运行指标、底部状态栏、Unity chip 和顶部全局 actions，中栏和右栏向上扩展；左栏收缩后品牌区保留 58px 控制列，顶部折叠按钮保持显示
 - **Toast 系统**：全局浮动提示，用于文件操作、映射模式切换等
 
-## ⚠️ 待真机验证（本 session 新增，未真机跑过）
+## 本次变更重点
 
-- WiFi 连接全链路（需 `npm run companion:dev` + 设备 `adb tcpip 5555`）
+- `src/components/AppLayout.tsx`
+  - 删除 `unity-footer` 渲染。
+  - 删除 `unity-chip` 渲染。
+  - `unity-mark` 从文字 `WS` 改为 `MonitorSmartphone` 图标。
+  - Unity 品牌区折叠按钮常驻；按钮只负责折叠，展开仍由中栏外侧按钮负责，避免重复“展开左栏”可访问性名称。
+- `src/styles.css`
+  - Unity shell 删除底部 34px 行，背景网格和窄屏抽屉 bottom 改为贴底。
+  - 左栏折叠时 grid 第一列保留 58px，避免 `unity-brand` 被压成 0。
+  - 折叠态隐藏品牌图标和标题，保留可点击的品牌区折叠按钮。
+  - 清理 `unity-footer` 和 `unity-chip` 样式。
+- `src/App.test.tsx` / `tests/styles.test.ts`
+  - 补充回归测试覆盖 footer/chip/WS 删除、图标标识存在、折叠后按钮保留、CSS 退役 selector 不再出现。
+- `README.md` / `PROGRESS.md` / `feature-list.json`
+  - 同步记录本次 Unity 主题修复和验证结果。
+
+## 验证结果
+
+- `npm test -- src/App.test.tsx tests/styles.test.ts` 通过（2 files / 8 tests）。
+- `npm test` 通过（33 files / 208 tests；jsdom 输出 navigation/toBlob 未实现提示，但退出码为 0）。
+- `npm run build` 通过。
+
+## ⚠️ 待真机验证（当前版本范围）
+
 - 旋转按钮（改为 ADB shell settings，需验证各 APP 是否生效）
-- 多设备群控网格视图 + 广播操作
+- 多设备群控完整接线 + 网格视图 + 广播操作
 - AI 对话流式输出（需 API Key）
 - 全局快捷键自定义录制 + 触发
 - 按键映射录制模式 + 预设模板 + 映射模式 toast
@@ -44,54 +67,16 @@ WebScrcpy 蓝图功能全部完成，189 个测试通过，build 成功。
 - 按键映射：编辑/运行/FPS/摇杆角度/持久化/预设加载
 - 文件下载进度条
 
-## 文件结构
+## 未来路线图候选（非当前版本范围）
 
-```
-src/
-├── adb/
-│   ├── webusb-transport.ts   # WebUSB 连接（含重试逻辑）
-│   ├── wifi-transport.ts     # WiFi 连接（WebSocket→TCP ADB）
-│   └── transport.ts          # 接口定义
-├── scrcpy/
-│   ├── session.ts            # 投屏会话（旋转改为 ADB shell）
-│   ├── adb-scrcpy-service.ts
-│   ├── video-renderer.ts
-│   ├── audio-player.ts
-│   ├── control-bridge.ts
-│   └── ...
-├── keymap/
-│   ├── types.ts
-│   ├── keymap-engine.ts      # 含宽高比修正
-│   ├── keymap-bridge.ts      # fpsMode 控制 Pointer Lock
-│   └── presets.ts            # PUBG/MOBA/FPS 预设
-├── hotkeys/
-│   ├── types.ts              # HotkeyConfig + DEFAULT_HOTKEYS
-│   ├── useHotkeys.ts         # 全局键盘监听 hook
-│   └── HotkeySettings.tsx    # 录制式快捷键设置面板
-├── group/
-│   └── GroupController.ts    # 多设备广播安全操作
-├── files/
-│   └── file-service.ts       # ADB 文件操作（含 onProgress）
-├── storage/
-│   └── config-store.ts       # IndexedDB
-├── components/
-│   ├── AppLayout.tsx         # 三栏布局（折叠按钮 hover 显示）
-│   ├── MirrorView.tsx
-│   ├── MirrorToolbar.tsx
-│   ├── KeymapEditor.tsx      # 录制按键 + 预设模板 + 清空
-│   ├── KeymapOverlay.tsx     # fixed 定位 + ResizeObserver + transitionend
-│   ├── FileTree.tsx          # 进度 toast
-│   ├── WifiConnect.tsx       # 设备列表 + 手动输入
-│   ├── GroupView.tsx         # 网格/聚焦视图
-│   ├── AiChat.tsx            # AI 对话（多协议）
-│   └── Toast.tsx             # 全局 toast 系统
-└── main.tsx                  # 挂载 ToastContainer
+- **无线连接 / WiFi ADB**：当前 UI 不暴露无线连接入口，不承诺 WiFi ADB 链路可用。
+- **Companion Helper / Companion Service**：当前不作为运行依赖、当前架构组件或近期待接线任务。
+- **ADB proxy / 本机设备扫描**：`/adb-proxy`、`/adb-proxy-sessions`、本机 `adb devices` 扫描不纳入当前验收。
+- **LAN 访问 / 后台任务 / 常驻服务**：当前不做；未来如需要必须单独重新设计安全模型、授权方式、连接生命周期和验收标准。
 
-server/
-└── server.ts                 # Companion: /healthz /devices WebSocket ADB 代理
-```
+仓库中可能仍保留 `WifiConnect`、`WifiAdbTransport`、Companion health/server 等早期原型代码，以及 `companion:*` npm scripts。这些内容仅作为历史实现或未来评估素材，不代表当前支持。
 
-## ⚠️ 关键约束与经验
+## 关键约束与经验
 
 - **scrcpy 版本锁定 3.3.3**：等 @yume-chan 出 4.x options 才能升
 - **Android 16 兼容**：v3.3.3 首个修复 SurfaceControl.createDisplay 崩溃
@@ -101,6 +86,7 @@ server/
 - **编辑模式鼠标穿透**：overlay `pointer-events:none`，只有 `.keymap-marker` 响应
 - **Git remote 未配置**：推送用 `git push https://github.com/kirafishy/WebScrcpy.git main`
 - **scrcpy-server.jar GPLv3**：不入库，`npm run fetch-server` 下载
+- **Vitest 范围**：`npm test` 排除 `.claude/**`，避免临时 worktree 中的历史测试污染当前仓库验证
 
 ## 启动
 
@@ -108,7 +94,8 @@ server/
 npm install
 npm run fetch-server       # 下载 scrcpy-server v3.3.3
 npm run dev                # Chrome/Edge，USB 连接设备
-npm run companion:dev      # 启动 Companion（WiFi 连接需要）
-npm test                   # 189 tests
+npm test                   # 全量测试（排除 .claude/** 临时 worktree）
 npm run build              # tsc -b + vite
 ```
+
+维护者调试未接线 Companion 原型时仍可使用 `npm run companion:dev`，但它不是当前主运行路径，也不代表无线连接当前可用。

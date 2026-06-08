@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "test": "vitest run",
+    "test": "vitest run --exclude \".claude/**\"",
     "test:watch": "vitest",
     "preview": "vite preview",
     "companion:dev": "tsx server/index.ts",

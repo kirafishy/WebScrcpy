@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
@@ -9,6 +9,23 @@ function mockColorScheme(prefersDark = false) {
     writable: true,
     value: vi.fn().mockImplementation((query: string) => ({
       matches: prefersDark,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  })
+}
+
+function mockUnityNarrowViewport() {
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(max-width: 1180px)',
       media: query,
       onchange: null,
       addListener: vi.fn(),
@@ -33,8 +50,13 @@ describe('App', () => {
     render(<App />)
 
     expect(screen.getByRole('heading', { name: 'WebScrcpy' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '当前主题：跟随系统。点击切换主题。' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '检查 Companion' })).toBeInTheDocument()
+    const settings = screen.getByRole('region', { name: '设置' })
+    expect(within(settings).getByLabelText('主题')).toHaveValue('unity')
+    expect(screen.queryByRole('button', { name: /当前主题/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '连接设备' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '检查 Companion' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Companion/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/WiFi/i)).not.toBeInTheDocument()
     expect(screen.getByRole('tab', { name: '文件浏览器' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '连接设备后开始投屏' })).toBeInTheDocument()
   })
@@ -66,36 +88,67 @@ describe('App', () => {
     expect(screen.getByText('开始投屏后，在画面上拖动控件位置并按 ~ 进入映射模式。')).toBeInTheDocument()
   })
 
-  it('点击主题 switch 后循环切换白天、黑夜和跟随模式', async () => {
+  it('通过设置下拉切换 Unity、白天、黑夜和跟随模式', async () => {
     const user = userEvent.setup()
     render(<App />)
 
     const layout = screen.getByTestId('app-layout')
-    expect(layout).toHaveAttribute('data-theme-mode', 'follow')
-    expect(layout).toHaveAttribute('data-theme', 'light')
+    const settings = screen.getByRole('region', { name: '设置' })
+    const themeSelect = within(settings).getByLabelText('主题')
 
-    await user.click(screen.getByRole('button', { name: '当前主题：跟随系统。点击切换主题。' }))
-    expect(screen.getByRole('button', { name: '当前主题：白天。点击切换主题。' })).toBeInTheDocument()
+    expect(themeSelect).toHaveValue('unity')
+    expect(layout).toHaveAttribute('data-theme-mode', 'unity')
+    expect(layout).toHaveAttribute('data-theme', 'unity')
+    expect(layout).toHaveClass('app-layout--unity-shell')
+    expect(screen.getByLabelText('Unity 主题状态栏')).toBeInTheDocument()
+    expect(screen.queryByLabelText('运行指标')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('全局操作')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Unity 主题底部状态')).not.toBeInTheDocument()
+    expect(screen.queryByText('UNITY')).not.toBeInTheDocument()
+    expect(screen.queryByText('WS')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Unity 主题标识')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Unity 折叠左栏' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Unity 折叠右栏' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '折叠右栏' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Unity 折叠左栏' }))
+    expect(layout).toHaveAttribute('data-left', 'closed')
+    expect(screen.getByRole('button', { name: 'Unity 展开左栏' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Unity 折叠左栏' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Unity 展开左栏' }))
+    expect(layout).toHaveAttribute('data-left', 'open')
+
+    await user.selectOptions(themeSelect, 'light')
+    expect(themeSelect).toHaveValue('light')
     expect(layout).toHaveAttribute('data-theme-mode', 'light')
     expect(layout).toHaveAttribute('data-theme', 'light')
 
-    await user.click(screen.getByRole('button', { name: '当前主题：白天。点击切换主题。' }))
-    expect(screen.getByRole('button', { name: '当前主题：黑夜。点击切换主题。' })).toBeInTheDocument()
+    await user.selectOptions(themeSelect, 'dark')
+    expect(themeSelect).toHaveValue('dark')
     expect(layout).toHaveAttribute('data-theme-mode', 'dark')
     expect(layout).toHaveAttribute('data-theme', 'dark')
 
-    await user.click(screen.getByRole('button', { name: '当前主题：黑夜。点击切换主题。' }))
-    expect(screen.getByRole('button', { name: '当前主题：跟随系统。点击切换主题。' })).toBeInTheDocument()
+    await user.selectOptions(themeSelect, 'follow')
+    expect(themeSelect).toHaveValue('follow')
     expect(layout).toHaveAttribute('data-theme-mode', 'follow')
     expect(layout).toHaveAttribute('data-theme', 'light')
+    expect(localStorage.getItem('themeMode')).toBe('follow')
   })
 
-  it('点击后显示 Companion 在线状态', async () => {
-    const user = userEvent.setup()
-    render(<App checkHealth={vi.fn(async () => ({ status: 'online' as const }))} />)
+  it('Unity 窄屏首屏默认收起左右抽屉', async () => {
+    localStorage.setItem('themeMode', 'unity')
+    mockUnityNarrowViewport()
 
-    await user.click(screen.getByRole('button', { name: '检查 Companion' }))
+    render(<App />)
 
-    expect(await screen.findByText('Companion Service 在线')).toBeInTheDocument()
+    const layout = screen.getByTestId('app-layout')
+    expect(layout).toHaveAttribute('data-theme-mode', 'unity')
+    expect(layout).toHaveAttribute('data-theme', 'unity')
+
+    await waitFor(() => {
+      expect(layout).toHaveAttribute('data-left', 'closed')
+      expect(layout).toHaveAttribute('data-right', 'closed')
+    })
   })
 })

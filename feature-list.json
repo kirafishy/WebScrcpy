@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "updatedAt": "2026-06-07",
+  "sourceOfTruth": [
+    "README.md",
+    "HANDOFF.md",
+    "PROGRESS.md",
+    "feature-list.json"
+  ],
+  "referenceOnly": [
+    {
+      "path": "COMPANION.md",
+      "reason": "历史 Companion Helper 方案 / 未来路线图候选参考，不是当前实现权威。"
+    }
+  ],
+  "features": [
+    {
+      "id": "companion-helper-distribution",
+      "title": "Companion Helper 按需分发与浏览器引导",
+      "status": "future_candidate",
+      "passes": [
+        "历史方案曾确定浏览器触发下载 + 一次性启动说明",
+        "已记录 browser-first、按需启动、非常驻和 localhost-only 原则"
+      ],
+      "remaining": [
+        "未来如重启该方向，先重新确认 Companion 是否仍符合 browser-first 原则",
+        "重新定义安全模型、用户授权、分发方式和验收标准",
+        "重新评估是否复用现有 Companion 原型代码"
+      ],
+      "notes": "当前 main 不暴露 Companion 当前入口，也不把 Helper 作为当前运行依赖；COMPANION.md 仅作历史/未来参考。"
+    },
+    {
+      "id": "wifi-adb-full-chain",
+      "title": "WiFi ADB 全链路连接",
+      "status": "future_candidate",
+      "passes": [],
+      "remaining": [
+        "未来如重启无线连接，先重新定义连接模型、ADB TCP 风险提示和用户授权流程",
+        "重新设计 ADB proxy session 生命周期、来源校验和断线恢复策略",
+        "重新制定真机端到端验收标准，再决定是否接入 UI"
+      ],
+      "notes": "现有 WifiConnect、WifiAdbTransport 和 Companion/server 代码仅为历史原型或未来评估素材，不代表当前支持；当前版本不承诺 WiFi ADB 可用。"
+    },
+    {
+      "id": "multi-device-group-control",
+      "title": "多设备群控完整接线",
+      "status": "partial",
+      "passes": [
+        "GroupView 网格和聚焦视图骨架已实现",
+        "GroupController 安全广播骨架已实现"
+      ],
+      "remaining": [
+        "支持多个 ScrcpySession 同时投屏",
+        "将广播操作 UI 与 GroupController 完整接线",
+        "真机验证多设备网格视图、聚焦切换和广播操作"
+      ],
+      "notes": "App 当前仍以单个 ScrcpySession/canvasRef 为主。"
+    },
+    {
+      "id": "theme-settings-dropdown",
+      "title": "主题设置下拉菜单与 Unity 默认主题",
+      "status": "done",
+      "passes": [
+        "新增 ThemeSelect 组件，主题入口位于左侧“设置”区块",
+        "新用户默认使用 Unity 主题，合法旧主题偏好继续保留",
+        "支持 Unity、白天、黑夜、跟随系统四个选项即时切换并持久化",
+        "ThemeSwitch 顶部循环按钮已退役，避免双入口",
+        "Unity shell 顶部运行指标、底部状态栏、Unity chip 和全局 actions 已退役，中栏与右栏向上扩展占位",
+        "Unity 品牌标识已从文字 WS 改为 lucide 图标，左栏折叠后保留可见折叠按钮",
+        "npm test 排除 .claude/** 临时 worktree，当前仓库验证不再被历史隔离测试污染"
+      ],
+      "remaining": [],
+      "notes": "主题状态仍由 useTheme 统一管理；ThemeSelect 只负责 UI，不直接写 storage 或 DOM。"
+    },
+    {
+      "id": "ai-chat-real-provider-validation",
+      "title": "AI 对话真实 Provider 验证",
+      "status": "needs_validation",
+      "passes": [
+        "Anthropic 与 OpenAI 兼容协议 UI/逻辑已实现",
+        "支持自定义 Base URL、/models 模型列表和流式输出"
+      ],
+      "remaining": [
+        "使用真实 API Key 验证模型列表读取",
+        "验证不同 provider 的流式输出和错误展示"
+      ],
+      "notes": "需要真实密钥和网络环境验证。"
+    },
+    {
+      "id": "device-feature-manual-validation",
+      "title": "设备相关功能真机验证",
+      "status": "needs_validation",
+      "passes": [
+        "USB 连接投屏、刷新重连、鼠标键盘控制、工具栏按钮已通过真机验证",
+        "剪贴板双向同步、录屏下载、侧边栏折叠、按键映射核心流程、文件下载进度条已通过真机验证"
+      ],
+      "remaining": [
+        "验证旋转按钮在不同 APP 中的表现",
+        "验证全局快捷键自定义录制和触发",
+        "验证按键映射录制模式、预设模板和映射模式 toast",
+        "验证文件上传/下载 toast"
+      ],
+      "notes": "旋转使用 ADB shell settings 写入 user_rotation；无线连接不属于当前真机验证范围。"
+    },
+    {
+      "id": "project-init-scripts",
+      "title": "项目启动脚本标准化",
+      "status": "pending",
+      "passes": [],
+      "remaining": [
+        "决定是否新增 init.ps1/init.sh",
+        "如不新增，在项目指引中长期声明本项目以 npm test/npm run build 作为启动验证"
+      ],
+      "notes": "当前项目没有 init.ps1/init.sh；本次未按第 5 项更新启动脚本。"
+    }
+  ]
+}

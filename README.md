@@ -6,7 +6,9 @@ WebScrcpy 是一个基于浏览器的 Android 实时投屏与控制工具，目�
 
 核心 USB 投屏链路已经可用：WebUSB/WebADB 连接 Android 设备，启动 ScrcpyServer，浏览器端通过 WebCodecs 解码音视频，并支持鼠标、键盘、触控、剪贴板、文件管理、截图、录屏和按键映射。
 
-当前最新交接状态以根目录 `HANDOFF.md` 为准；`docs/` 目录保留架构、需求、安全、许可和历史计划文档。
+当前版本只承诺 USB / WebUSB / WebADB 主线。无线 ADB、Companion Helper、ADB proxy、本机 `adb devices` 扫描、LAN 访问和后台任务不属于当前可用功能或近期待接线范围；这些内容仅作为未来路线图候选保留，后续如重启需要重新设计安全模型、连接模型和验收标准。
+
+当前最新交接状态以根目录 `HANDOFF.md` 为准。
 
 ## 怎么跑
 
@@ -28,11 +30,7 @@ npm run fetch-server
 npm run dev
 ```
 
-启动 Companion Service（Companion 状态检查和 WiFi 扫描需要）：
-
-```bash
-npm run companion:dev
-```
+USB 投屏不需要 Companion，直接用 Chrome 或 Edge 打开 Vite 输出的本地地址即可。
 
 运行测试：
 
@@ -62,7 +60,6 @@ npm run build
 - ScrcpyServer v3.3.3 作为 Android 设备端服务。
 - WebCodecs + Canvas 进行浏览器端音视频解码和渲染。
 - React、TypeScript、Vite 作为前端技术栈。
-- Node.js Companion Service 作为可选增强后端。
 
 ## 已实现功能
 
@@ -78,14 +75,20 @@ npm run build
 - 全局快捷键：默认 F9-F12 绑定截图、录屏、旋转和静音，可在设置中录制自定义快捷键。
 - AI 对话：支持 Anthropic 和 OpenAI 兼容协议，自定义 Base URL，读取 `/models` 模型列表，流式输出。
 - 三栏布局：左侧设备和设置，中间投屏，右侧文件、AI、按键映射标签页，左右栏可折叠。
+- 主题设置：默认使用 Unity 主题，可在左侧“设置”区块通过下拉菜单切换 Unity、白天、黑夜和跟随系统；Unity 布局移除顶部运行指标、底部状态栏和主题 chip，中栏和右栏向上扩展，左栏折叠后保留品牌区折叠按钮。
 - Toast 系统：用于文件操作、映射模式切换等全局浮动提示。
 
 ## 待完成或待验证
 
-- WiFi 连接全链路：前端 `WifiConnect` 和 `WifiAdbTransport` 已存在，Companion 也能扫描 `adb devices`，但 Companion 的 `/adb-proxy` WebSocket 到 TCP ADB 代理还未实现，因此 WiFi ADB 连接尚未完整可用。
 - 多设备群控：`GroupView` 和 `GroupController` 已有骨架，但 App 当前仍以单个 `ScrcpySession` / `canvasRef` 为主，多个设备同时投屏和广播操作 UI 还需要完整接线。
 - AI 对话真链路：代码已实现，仍需要使用真实 API Key 验证不同 provider 的模型列表和流式输出。
-- 真机验证：旋转按钮、快捷键自定义、按键映射录制模式、文件上传下载 Toast、WiFi 全链路和多设备群控需要继续真机验证。
+- 真机验证：旋转按钮、快捷键自定义、按键映射录制模式、文件上传下载 Toast 和多设备群控需要继续真机验证。
+
+## 未来路线图候选
+
+- 无线 ADB / Companion Helper：当前 main 不暴露无线连接入口，不承诺 Companion 链路可用；仓库中保留的 `WifiConnect`、`WifiAdbTransport`、Companion health/server 代码仅作为历史原型或未来评估素材。
+- ADB proxy / 本机设备扫描：不再作为当前近期待接线任务。未来如重启，需要重新定义安全模型、用户授权、连接生命周期、分发方式和真机验收标准。
+- LAN 访问、后台任务、常驻服务：当前不做，未来如需要必须单独做架构决策。
 
 ## 许可
 
