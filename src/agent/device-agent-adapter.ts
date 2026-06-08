@@ -1,9 +1,9 @@
-import type { ScrcpyControllerInterface, ScrcpyState } from '../scrcpy/types'
+import type { ScrcpyControllerInterface, ScrcpyState, TouchAction } from '../scrcpy/types'
 import type { ValidatedAgentAction } from './action-types'
 import { mapImagePointToDevice, type DeviceResolution } from './coordinate-mapper'
 import { redactSensitiveText } from './context-redaction'
 import { captureCanvasScreenshot, type AgentScreenshot } from './screenshot'
-import { buildInputSwipeCommand, buildInputTapCommand, buildLaunchPackageCommand, buildOpenUrlCommand } from './shell-args'
+import { buildLaunchPackageCommand, buildOpenUrlCommand } from './shell-args'
 
 export interface AgentDeviceSession {
   readonly state: ScrcpyState
@@ -53,6 +53,7 @@ const KEYCODES = {
 } as const
 
 const DEFAULT_SWIPE_DURATION_MS = 300
+const SWIPE_MOVE_STEPS = 5
 
 export class DeviceAgentAdapter {
   constructor(private readonly target: AgentDeviceTarget) {}
@@ -81,20 +82,18 @@ export class DeviceAgentAdapter {
 
     switch (action.type) {
       case 'tap': {
-        this.requireStreamingResolution()
-        const inputDevice = await this.readInputResolution()
+        const device = this.requireStreamingResolution()
         const screenshot = captureCanvasScreenshot(this.target.canvas)
-        const point = mapImagePointToDevice({ x: action.x, y: action.y }, screenshot, inputDevice)
-        await this.target.connection.shell(buildInputTapCommand(point.x, point.y))
+        const point = mapImagePointToDevice({ x: action.x, y: action.y }, screenshot, device)
+        this.injectTouchTap(point, device)
         return `tap executed at ${point.x},${point.y}`
       }
       case 'swipe': {
-        this.requireStreamingResolution()
-        const inputDevice = await this.readInputResolution()
+        const device = this.requireStreamingResolution()
         const screenshot = captureCanvasScreenshot(this.target.canvas)
-        const from = mapImagePointToDevice(action.from, screenshot, inputDevice)
-        const to = mapImagePointToDevice(action.to, screenshot, inputDevice)
-        await this.target.connection.shell(buildInputSwipeCommand(from.x, from.y, to.x, to.y, action.durationMs ?? DEFAULT_SWIPE_DURATION_MS))
+        const from = mapImagePointToDevice(action.from, screenshot, device)
+        const to = mapImagePointToDevice(action.to, screenshot, device)
+        await this.injectTouchSwipe(from, to, device, action.durationMs ?? DEFAULT_SWIPE_DURATION_MS)
         return `swipe executed from ${from.x},${from.y} to ${to.x},${to.y}`
       }
       case 'back':
@@ -152,13 +151,23 @@ export class DeviceAgentAdapter {
     return controller
   }
 
-  private async readInputResolution(): Promise<DeviceResolution> {
-    const fallback = this.requireStreamingResolution()
-    try {
-      return parseWmSize(await this.target.connection.shell('wm size')) ?? fallback
-    } catch {
-      return fallback
+  private injectTouchTap(point: { x: number; y: number }, device: DeviceResolution): void {
+    this.injectTouch('down', point, device)
+    this.injectTouch('up', point, device)
+  }
+
+  private async injectTouchSwipe(from: { x: number; y: number }, to: { x: number; y: number }, device: DeviceResolution, durationMs: number): Promise<void> {
+    this.injectTouch('down', from, device)
+    const stepDelayMs = durationMs / SWIPE_MOVE_STEPS
+    for (let step = 1; step <= SWIPE_MOVE_STEPS; step++) {
+      await delay(stepDelayMs)
+      this.injectTouch('move', interpolatePoint(from, to, step / SWIPE_MOVE_STEPS), device)
     }
+    this.injectTouch('up', to, device)
+  }
+
+  private injectTouch(action: TouchAction, point: { x: number; y: number }, device: DeviceResolution): void {
+    this.requireController().injectTouch(action, point.x, point.y, device.width, device.height)
   }
 
   private async readScreenTreeSummary(): Promise<string> {
@@ -172,15 +181,10 @@ export class DeviceAgentAdapter {
   }
 }
 
-function parseWmSize(output: string): DeviceResolution | null {
-  const overrideMatch = output.match(/Override size:\s*(\d+)x(\d+)/i)
-  const physicalMatch = output.match(/Physical size:\s*(\d+)x(\d+)/i)
-  const match = overrideMatch ?? physicalMatch
-  if (!match) return null
-
+function interpolatePoint(from: { x: number; y: number }, to: { x: number; y: number }, ratio: number): { x: number; y: number } {
   return {
-    width: Number(match[1]),
-    height: Number(match[2]),
+    x: Math.round(from.x + (to.x - from.x) * ratio),
+    y: Math.round(from.y + (to.y - from.y) * ratio),
   }
 }
 

@@ -117,14 +117,50 @@ describe('DeviceAgentAdapter', () => {
     await expect(adapter.snapshot()).rejects.toThrow('设备未处于投屏状态')
   })
 
-  it('执行 tap 时将截图坐标映射到设备坐标', async () => {
+  it('执行 tap 时复用 scrcpy control 坐标系', async () => {
     const { adapter, controller, shell } = createAdapter()
 
     await expect(adapter.execute(step({ type: 'tap', x: 270, y: 480, reason: '点按钮' }))).resolves.toBe('tap executed at 540,960')
 
-    expect(shell).toHaveBeenCalledWith('wm size')
-    expect(shell).toHaveBeenCalledWith('input tap 540 960')
-    expect(controller.injectTouch).not.toHaveBeenCalled()
+    expect(shell).not.toHaveBeenCalledWith('wm size')
+    expect(shell).not.toHaveBeenCalledWith('input tap 540 960')
+    expect(controller.injectTouch).toHaveBeenCalledWith('down', 540, 960, 1080, 1920)
+    expect(controller.injectTouch).toHaveBeenCalledWith('up', 540, 960, 1080, 1920)
+  })
+
+  it('执行 swipe 时复用 scrcpy control 坐标系并保留滑动时长', async () => {
+    vi.useFakeTimers()
+    const { adapter, controller, shell } = createAdapter()
+
+    try {
+      const execution = adapter.execute(step({
+        type: 'swipe',
+        from: { x: 54, y: 96 },
+        to: { x: 270, y: 480 },
+        durationMs: 400,
+        reason: '滑动',
+      }))
+
+      expect(controller.injectTouch).toHaveBeenCalledWith('down', 108, 192, 1080, 1920)
+      expect(controller.injectTouch).not.toHaveBeenCalledWith('up', 540, 960, 1080, 1920)
+
+      await vi.advanceTimersByTimeAsync(399)
+      expect(controller.injectTouch).not.toHaveBeenCalledWith('up', 540, 960, 1080, 1920)
+
+      await vi.advanceTimersByTimeAsync(1)
+      await expect(execution).resolves.toBe('swipe executed from 108,192 to 540,960')
+
+      expect(shell).not.toHaveBeenCalledWith('wm size')
+      expect(shell).not.toHaveBeenCalledWith('input swipe 108 192 540 960 400')
+      expect(controller.injectTouch).toHaveBeenCalledWith('move', 194, 346, 1080, 1920)
+      expect(controller.injectTouch).toHaveBeenCalledWith('move', 281, 499, 1080, 1920)
+      expect(controller.injectTouch).toHaveBeenCalledWith('move', 367, 653, 1080, 1920)
+      expect(controller.injectTouch).toHaveBeenCalledWith('move', 454, 806, 1080, 1920)
+      expect(controller.injectTouch).toHaveBeenCalledWith('move', 540, 960, 1080, 1920)
+      expect(controller.injectTouch).toHaveBeenCalledWith('up', 540, 960, 1080, 1920)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('执行 back/home/input_text/clipboard 动作', async () => {

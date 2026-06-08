@@ -255,6 +255,24 @@ describe('AgentRunner', () => {
     expect(thread.pendingStep).toBeNull()
   })
 
+  it('自动执行后模型返回缺少 packageName 的 launch 时转为接管而不是错误', async () => {
+    const safety = vi.fn(() => ({ kind: 'allow' as const, reason: '允许', matchedSignals: [] }))
+    const outputs = [
+      '{"type":"tap","x":120,"y":240,"reason":"打开应用图标"}',
+      '{"type":"launch","packageName":"","reason":"应用已经打开，尝试按名称启动"}',
+    ]
+    const { runner, thread, adapter } = createRunner(outputs[0], { safety, outputs })
+
+    const result = await runner.runAuto({ latestUserMessage: '打开应用并完成操作', maxSteps: 10 })
+
+    expect(result.stopReason).toBe('take_over')
+    expect(result.executedSteps).toBe(1)
+    expect(adapter.execute).toHaveBeenCalledTimes(1)
+    expect(thread.status).toBe('take_over')
+    expect(thread.error).toBe('packageName 必须是非空字符串')
+    expect(thread.observations.at(-1)).toContain('模型返回的动作参数无效')
+  })
+
   it('自动执行同一动作连续重复触发 loop guard', async () => {
     const safety = vi.fn(() => ({ kind: 'allow' as const, reason: '允许', matchedSignals: [] }))
     const { runner, thread, adapter } = createRunner('{"type":"note","message":"仍在设置页","reason":"观察"}', { safety })

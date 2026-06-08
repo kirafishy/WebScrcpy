@@ -122,7 +122,13 @@ export class AgentRunner {
         ],
       })
 
-      const step = validateAgentAction(parseAgentAction(output), snapshot.screenshot)
+      const rawAction = parseAgentAction(output)
+      let step: ValidatedAgentAction
+      try {
+        step = validateAgentAction(rawAction, snapshot.screenshot)
+      } catch (error) {
+        return this.recordInvalidActionProposal(snapshot, output, error)
+      }
       this.applyLoopGuard(step)
       const decision = this.evaluateSafety(step, {
         taskText: `${this.thread.task} ${latestUserMessage}`,
@@ -195,6 +201,24 @@ export class AgentRunner {
     this.thread.pendingStep = null
     this.thread.pendingDecision = null
     return { executedSteps, stopReason: 'max_steps' }
+  }
+
+  private recordInvalidActionProposal(snapshot: AgentDeviceSnapshot, modelOutput: string, error: unknown): AgentProposalResult {
+    const message = error instanceof Error ? error.message : String(error)
+    const step: ValidatedAgentAction = {
+      id: 'invalid_action',
+      action: { type: 'take_over', reason: `模型返回的动作参数无效：${message}` },
+    }
+    const decision: SafetyDecision = {
+      kind: 'take_over',
+      reason: '模型返回的动作参数无效，需要人工接管',
+      matchedSignals: ['invalid_action'],
+    }
+
+    this.thread.error = message
+    this.thread.observations.push(`模型返回的动作参数无效：${message}`)
+    this.recordProposal(step, decision)
+    return { step, decision, snapshot, modelOutput }
   }
 
   private recordProposal(step: ValidatedAgentAction, decision: SafetyDecision): void {

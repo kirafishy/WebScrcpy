@@ -379,3 +379,39 @@ QtScrcpy 全量蓝图推进，一次 UI 重构 + 四项功能，全部 TDD：
 
 ### 验证
 - 已复读 `README.md` 顶部内容，确认部署按钮和 Pages 配置提示存在。
+
+## 2026-06-08: Agent 触控坐标修复
+
+### 完成内容
+- 将 Agent `tap` / `swipe` 从 `adb shell input tap/swipe` 切换为 Scrcpy control `injectTouch`。
+- Agent `swipe` 保留 `durationMs` 语义，通过分段 `move` 事件在指定时长内插值到目标点。
+- Agent 坐标统一为“模型返回截图像素坐标 → 当前视频分辨率坐标 → Scrcpy control 注入”，不再读取 `wm size` 作为触控坐标来源。
+- 删除 Agent 触控路径中不再使用的 `wm size` 解析和 shell input 构造引用。
+- 补充 `DeviceAgentAdapter` 回归测试，锁定 tap/swipe 不再调用 `wm size` 或 `input tap/swipe`，而是注入 down/move/up touch 事件，并验证 `durationMs` 会延迟 swipe 完成。
+
+### 架构决策
+- Agent 触控坐标 owner 收敛到 Scrcpy 视频/control 坐标系，与人工鼠标点击路径保持同源，避免 `canvas` 截图、视频分辨率和 ADB `wm size` 三套坐标互相漂移。
+- ADB shell 仍保留给 `open_url` 和 `launch` 等系统命令；触控类动作不再使用 shell input fallback。
+
+### 验证
+- 先运行 `npx vitest run src/agent/device-agent-adapter.test.ts` 观察新增测试失败，确认旧实现仍调用 `wm size` / `input tap/swipe`。
+- `npx vitest run --exclude ".claude/**" src/agent/device-agent-adapter.test.ts` 通过（1 file / 8 tests）。
+- `npm test` 通过（43 files / 268 tests；jsdom 输出 navigation/toBlob 未实现提示，但退出码为 0）。
+- `npm run build` 通过。
+- 待真机复测：Agent 点击/滑动在 Unity 主题与普通主题下的命中精度。
+
+## 2026-06-08: Agent 完成后 packageName 报错修复
+
+### 完成内容
+- 修复 Agent 连续任务执行后，模型下一轮返回缺少 `packageName` 的 `launch` action 时冒泡为全局错误的问题。
+- `AgentRunner` 现在会把“JSON 可解析但 action 参数无效”的模型输出转换为 `take_over` 提案，记录错误原因并停止自动执行循环。
+- 保留 `launch.packageName` 必填校验；打开 APP 仍必须使用稳定 packageName，不能把空字符串或显示名直接当 packageName。
+- 补充 `AgentRunner` 回归测试，复现“已执行一步后模型返回空 packageName launch”的连续任务场景。
+
+### 架构决策
+- action 参数合法性仍由 `action-validation.ts` 统一拥有；runner 只负责把模型无效输出从系统错误降级为人工接管边界，不放宽 launch contract。
+- 无效 action 不执行、不自动修补、不猜 packageName，避免 Agent 在错误目标 APP 上继续操作。
+
+### 验证
+- 先运行 `npx vitest run --exclude ".claude/**" src/agent/agent-runner.test.ts` 观察新增测试失败，确认旧行为返回 `error`。
+- 修复后 `npx vitest run --exclude ".claude/**" src/agent/agent-runner.test.ts` 通过（1 file / 16 tests）。

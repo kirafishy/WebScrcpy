@@ -89,6 +89,24 @@
       "notes": "需要真实密钥和网络环境验证。"
     },
     {
+      "id": "agent-touch-coordinate-control-path",
+      "title": "Agent 触控坐标与 Scrcpy control 路径",
+      "status": "needs_validation",
+      "passes": [
+        "Agent tap/swipe 已改为复用 Scrcpy control injectTouch",
+        "Agent swipe 已保留 durationMs 语义，通过分段 move 事件完成滑动",
+        "单元测试已覆盖 tap/swipe 不再调用 wm size 或 adb shell input tap/swipe",
+        "AgentRunner 已将无效 launch.packageName 模型输出转换为人工接管而非全局错误",
+        "npm test 与 npm run build 已通过"
+      ],
+      "remaining": [
+        "真机验证 Agent 点击坐标命中精度",
+        "真机验证 Agent 滑动手势命中精度",
+        "验证 canvas backing store、视频分辨率、旋转/裁剪场景下 Agent 坐标一致性"
+      ],
+      "notes": "连续命令仍按单 action 循环与安全确认策略运行；若需要一次输入多动作，需要单独扩展 agent action 协议。"
+    },
+    {
       "id": "device-feature-manual-validation",
       "title": "设备相关功能真机验证",
       "status": "needs_validation",
